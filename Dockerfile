@@ -110,6 +110,9 @@ RUN npm install -g @openai/codex@${CODEX_CLI_VERSION} && npm cache clean --force
 
 # App source.
 COPY . .
+# Vibe Host (va mot so host khac) checkout ma nguon voi umask 077, COPY giu nguyen mode
+# nen file trong image chi chu so huu doc duoc; user javis khong chay duoc entrypoint.
+RUN chmod -R a+rX /app && chmod 755 /app/docker/entrypoint.sh
 
 # Bytecode for server/, compiled once at build time (speed review 2026-11-23). PYTHONDONTWRITEBYTECODE=1 above and the
 # read-only /app mean the running server can never write a .pyc, so without this step every start recompiled all of
