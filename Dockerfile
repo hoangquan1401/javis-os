@@ -114,6 +114,13 @@ COPY . .
 # nen file trong image chi chu so huu doc duoc; user javis khong chay duoc entrypoint.
 RUN chmod -R a+rX /app && chmod 755 /app/docker/entrypoint.sh
 
+# COPY keeps the build context's file modes. A host that clones with umask 077 hands over files only root can read
+# (`-rw-------`, `drwx------`), and once `USER javis` (uid 10001) takes over, tini cannot exec entrypoint.sh and the
+# container crash-loops (#2251). `a+rX` adds read, plus execute on directories and already-executable files only; it
+# grants no write, so the code tree stays root-owned and read-only for javis. Kept before compileall so the bytecode
+# files it writes come out readable too.
+RUN chmod -R a+rX /app && chmod 755 /app/docker/entrypoint.sh
+
 # Bytecode for server/, compiled once at build time (speed review 2026-11-23). PYTHONDONTWRITEBYTECODE=1 above and the
 # read-only /app mean the running server can never write a .pyc, so without this step every start recompiled all of
 # server/ (534 modules, a 36,000-line main.py): `import main` measured 20.4 s from source against 7.2 s with bytecode
