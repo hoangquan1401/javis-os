@@ -19,7 +19,7 @@ import unicodedata
 # Thêm trang mới thì thêm ở cả ba chỗ.
 PAGES = (
     "home", "chat", "settings", "workspace", "teams", "skills", "chatbots", "conversations", "files",
-    "terminal", "coding", "browser", "tasks", "webhooks", "learn", "models", "channels", "mcp", "plugins",
+    "terminal", "coding", "browser", "tasks", "webhooks", "learn", "models", "resources", "channels", "mcp", "plugins",
     "packs", "logs", "account", "usage", "logins", "pet", "share",
 )
 
@@ -31,8 +31,11 @@ ALIASES = {
     "nhiem vu": "tasks", "kanban": "tasks", "selfimprove": "tasks", "lap lai": "tasks", "thoi quen": "tasks",
     "tep": "files", "tep tin": "files", "file": "files", "thu muc": "files", "brain": "files",
     "cai dat": "settings", "setting": "settings", "thiet lap": "settings",
+    "tai nguyen may": "resources", "machine resources": "resources",
     "mo hinh": "models", "model": "models", "bo nao": "models", "engine": "models",
     "ket noi": "mcp", "nguon": "mcp", "connect": "mcp", "nguon du lieu": "mcp",
+    # 2026-12-14 (owner): the page is labelled "Ứng dụng" (Apps); the old name keeps working.
+    "ung dung": "mcp", "apps": "mcp", "app": "mcp",
     "goi": "packs", "kho": "packs", "store": "packs", "pack": "packs", "javis store": "packs",
     "kenh": "channels", "telegram": "channels", "zalo": "channels",
     "muc dung": "usage", "token": "usage", "chi phi": "usage",
@@ -44,9 +47,10 @@ ALIASES = {
     "tu hoc": "tasks", "self improve": "tasks", "hoc": "learn",
     "viec dinh ky": "tasks", "nhac hen": "tasks",
     "webhook": "webhooks", "webhooks": "webhooks", "hook": "webhooks",
-    # 2026-11-09: the page is labelled "Tích hợp" (Integrations) and also holds the API tokens of the CLI.
+    # 2026-11-09: the page also holds the API tokens of the CLI. 2026-12-14 (owner): labelled "Webhook & API";
+    # the old name "Tích hợp" (Integrations) keeps working.
     "tich hop": "webhooks", "integration": "webhooks", "integrations": "webhooks", "token api": "webhooks",
-    "api token": "webhooks", "api": "webhooks",
+    "api token": "webhooks", "api": "webhooks", "webhook & api": "webhooks", "webhook api": "webhooks",
     "kho dang nhap": "logins", "dang nhap": "logins", "cookie": "logins", "cookies": "logins",
     "logins": "logins", "login vault": "logins", "tai khoan dang nhap": "logins",
     "trinh duyet": "browser", "browser": "browser", "chrome": "browser", "chromium": "browser",
