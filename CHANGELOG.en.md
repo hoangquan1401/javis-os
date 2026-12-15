@@ -8,6 +8,127 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.746.0] - 2026-12-15
+### Added
+- Before updating, Javis checks every installed pack and plugin against the version it is about to install. A pack whose stated range leaves the new version out, or a plugin built for a plugin API number the new core dropped, is named, and the owner chooses: update anyway, or wait for a new version of it. With nothing in the way the update runs as before.
+- The plugin API now has a supported range (`OLDEST` to `VERSION`), so a later core can drop an old number and old plugins are flagged ahead of time.
+
+## [0.745.0] - 2026-12-15
+### Added
+- Every model call in the usage ledger now records the person (the owner or which account), the brain, the conversation and the channel. Background work (reminders, loops, webhook workflows) and channel, chatbot, team and pulse turns record the brain they ran in. This is the base for splitting usage by person and by brain later.
+### Fixed
+- The owner's Grok Build and Antigravity chats never wrote any usage, so the usage page was missing those two engines entirely. Every turn is recorded now.
+- Grok Build reports a turn's tokens twice (a `usage` line, then again on `end`), so Grok turns on outside channels and in accounts' chats were counted double. Each turn now counts once.
+
+## [0.744.0] - 2026-12-15
+### Added
+- Each account other than the owner keeps its own choices: menu order, voice, default brain and main model, read and changed through `GET /me/prefs` and `POST /me/prefs`. The owner's choices stay on the Settings and Models pages.
+- A new chat of an account opens on its own default brain and runs on the model it picked. Voice notes in its turns use its own voice.
+### Security
+- A stored brain or model is only a wish, checked again on every turn: only a brain the account may open, only a model connected on this install and granted by the owner (its turns spend the owner's key or plan). A grant taken back, a key removed or a card signed out falls back to the install's choice. Removing an account removes its choices.
+- A choices file that cannot be read is never overwritten, so other accounts' choices are not lost.
+
+## [0.743.1] - 2026-12-15
+### Security
+- The owner's Zalo bot no longer sends background results to a chat outside its allowed list while the list is empty, the same as the Telegram bot.
+### Fixed
+- A stranger who keeps messaging the Telegram bot (even after the owner presses Skip) rings the bell once a day, instead of once for every new code.
+- The Zalo bot docs no longer say an empty Telegram list lets anyone in.
+
+## [0.743.0] - 2026-12-15
+### Security
+- The owner's Telegram bot now answers only the chats in its allowed Chat ID list. An empty list means nobody can use it yet. Before, an empty list let anyone who found the bot use Javis with the owner's full rights (shell, files, MCP).
+- Javis also no longer sends background messages to a Telegram chat outside the list while the list is empty.
+### Improved
+- No Chat ID lookup needed: a stranger who messages the bot gets a pairing code and shows up on the Telegram tab of the Channels page with their name and code, for the owner to Allow or Skip. The bell rings when someone new is waiting. A machine running with an empty list gets a notice explaining the switch.
+
+## [0.742.0] - 2026-12-15
+### Security
+- **Files sent in chat are now kept apart for each person.** Every account besides the owner has its own part of
+- **Uploads of other accounts are capped.** At most 25MB a file and 200MB a person over the last few days, so nobody
+### Improved
+- **An account that is granted it can send files in its own chat.** Javis reads such a file in that person's own
+
+## [0.741.0] - 2026-12-15
+### Security
+- An account other than the owner now only reads a brain it was granted. Writing is a grant of its own from user management (for example for an admin, or for a person's own brain), asked again at every write so taking it back holds at once.
+### Improved
+- When a brain is read-only for that person, Javis says so and puts the content in its answer instead of trying to write a file.
+
+## [0.740.0] - 2026-12-15
+### Added
+- A signed-in account that is not the owner can now chat in its own confined lane: no shell, no direct file access, only hub tools within the access the owner granted. Each account sees only its own chats and running turns.
+- It opens only a brain of the list that is granted to it (the default brain too). Every model the owner picks runs, each held on its own path; Grok Build runs with no tools.
+### Security
+- Claude Code and Antigravity in such a turn hold only that turn's key, never the install's hub token.
+- Such an account cannot write a brain's memory, skills, agents, workflows or instruction files such as CLAUDE.md, CLAUDE.local.md and AGENTS.md, which the owner's own turns load as instructions. Self-learning, chat recall and the outside AI's chat tools skip such an account's chats too.
+- The hub always gives such a turn a customer bot's tool list, whatever its caller passed: no terminal, no writes into folders that hold code that runs (plugins, loops, .git, .claude).
+- The main model's own errors are not shown to such an account, as they can name the owner's keys or plans.
+### Improved
+- A Windows junction is recognized as a linked brain on Python 3.10 and 3.11 (it was wrongly refused).
+
+## [0.739.0] - 2026-12-15
+### Improved
+- **Decide a failed-check job right in the chat.** The card in the chat now has what the Jobs tab has: the work done, the open points with tick boxes, "Use the result" and "Run it again", and an optional note.
+- **One tap and it is done.** The card's buttons act at once instead of sending a message for the AI to read, so they are faster, use no model turn and cannot be misread.
+- **The chat and the Jobs tab always agree.** A pick made in one updates the other, and the chat card turns into "Result used" or "Sent back to run again".
+- **Nothing is missed in another conversation.** A job no chat gave reports to Javis Core; the chat you have open shows one line with an "Open" button that takes you there.
+
+## [0.738.0] - 2026-12-15
+### Added
+- **The Storage tab shows what fills the disk.** A colour bar and a list from largest to smallest: Docker, backups, trash, caches, logs, brains, Javis data, system. Each row says Safe to clean, Ask first or Keep, matching what Ask AI to clean up may do.
+### Improved
+- **A clear banner when the disk is nearly full**, at the top of the page: how much is left, how much is safe to clean, with Ask AI to clean up and a way to the details. The Storage card turns to the warning colour.
+- **The Ask AI to clean up request carries the measured groups**, so the AI knows where to look first.
+
+## [0.737.0] - 2026-12-15
+### Added
+- **Store channels can now bring comments into the inbox**, like Facebook comments: they sit under Comments, show the post card on top, and every comment has a Reply button. The Pancake chat pack uses this for TikTok, Shopee, Lazada... comments.
+### Improved
+- **Channel account settings can offer a choice**, not only a number, so a channel pack can let you pick a mode (such as how comments are handled).
+
+## [0.736.0] - 2026-12-15
+### Added
+- **Javis cleans up old Codex session logs.** Once a day, logs not written for 7 days are deleted, and each ChatGPT account keeps its logs under 3 GB (oldest first when over). The Codex folder no longer grows to tens of GB.
+- **Old chats still carry on.** A chat in use keeps writing to its log, so it stays; a chat left for longer is re-seeded from Javis's own history on its next turn. Token statistics are refreshed before each cleanup, so no figures are lost.
+- Change it with `JAVIS_CODEX_LOG_DAYS` and `JAVIS_CODEX_LOG_MAX_GB`, or turn it off with `JAVIS_CODEX_LOG_CLEANUP=0`.
+
+## [0.735.0] - 2026-12-15
+### Improved
+- **Failed-check cards are shorter and easier to read.** The first line says "Done, 3 points not met", the work done comes first, each open point is one short plain line, and ids and times fold under "Show details". The card is amber now; red is kept for real errors.
+- **Tick what to redo instead of typing.** Press "Use the result", or tick a few points and press "Redo 2 points" to fix only those.
+- **Minor slips no longer stop a job.** A few minutes off or rough wording lets the job finish, with the slips noted in the result instead of a red card asking you to choose.
+- **The failed-check message is short and has buttons.** On Telegram and in the chat it carries the result, the open points and two buttons, "Use the result" and "Run it again".
+
+## [0.734.0] - 2026-12-15
+### Added
+- **The machine keeps only the code copies of chats being worked in.** When a chat starts a turn, the other Dev chats quiet for more than 30 minutes give their working folder back. A merged PR or an archived chat frees that chat's folder at once. Small VPS machines no longer fill up with old worktrees.
+- **No work is lost.** A folder goes only when it holds no unsaved edit and every commit is on GitHub; a chat that is running, waiting for CI or has an open PR keeps it. Message that chat again and Javis rebuilds the folder on the branch it was using.
+- Change the 30 minutes with `JAVIS_WORKTREE_KEEP_MINUTES` (0 keeps only the chat running now), or turn it off with `JAVIS_WORKTREE_CLEANUP=0`.
+
+## [0.733.0] - 2026-12-15
+### Improved
+- **System health is now a tab of the Resources page**, next to Alerts, instead of a button on the Updates page. Background failures and interface errors show as two compact cards that read better on a phone.
+### Added
+- **An "Ask AI to clean up" button on the Storage card and in the Clean up dialog.** It opens the chat with the request already typed, disk figures included: the AI finds what fills the disk, removes what is safe and asks before deleting anything else. The text is filled in, not sent.
+
+## [0.732.2] - 2026-12-14
+### Security
+- **An account that is not the owner can use only the brains in the brains folder.** If it asks for another folder on the machine, its chat turn gets the default brain and the connection hub gives it no brain at all, even when the path comes in a header. Each refusal is written to the record of folders outside the list.
+- **Nothing changes for the owner.** The owner can still open a brain in any folder, which is only recorded as before. Customer chatbots and the pinned folders of the Coding page work as before.
+
+## [0.732.1] - 2026-12-14
+### Security
+- **The sign-in status and the health probe give the owner's own details only to the owner.** Another account no longer sees how many 2FA recovery codes are left, the setup step in progress, or the install paths on the machine.
+- **Signing out with a stale or made-up cookie no longer writes to disk.** The sign-out route is open to anyone, so anyone could make the machine rewrite its session file and push file over and over.
+### Fixed
+- **A brain kept on another drive and linked into the brains folder now counts as a brain of the list**, instead of being recorded as a folder outside it. A path that climbs out through that link with ".." still counts as outside.
+- **The record of folders outside the list is written by a thread of its own**, so a request never waits on the disk, and no line is lost or torn while the record is trimmed. It also records the user of the turn when the call comes through the connection hub.
+### Improved
+- Updating the stored plugin contract refuses to store a promise taken back under the same API number.
+- The security tab test compares against the cookies the browsers really hold, not against hashed keys.
+- The route access test names the right command to update its table.
+
 ## [0.732.0] - 2026-12-14
 ### Added
 - **Plan cards on the Models page show their usage limits.** Claude Code and ChatGPT (Codex) get two bars, the 5-hour session and the week, with the percent used and the reset time, turning amber then red near the limit.
