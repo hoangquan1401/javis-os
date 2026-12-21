@@ -8,6 +8,127 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.777.1] - 2026-12-21
+### Fixed
+- Chatbot settings now show the correct version for tag filtering. Update the Pancake chat pack to 1.3.3 or later before enabling the filter.
+
+## [0.777.0] - 2026-12-21
+### Added
+- In chatbot settings, enter tag names to answer only Pancake private chats with at least one matching tag. Leave blank to keep existing behavior. Filtering requires Pancake chat 1.3.2 or later to read tags.
+- Play new Messenger voice notes and videos in the inbox when Javis can download them, even without transcription.
+- Send 2 to 30 photos together in a Messenger Page chat. Javis can fall back to individual photos when Meta rejects the album format.
+
+## [0.776.5] - 2026-12-21
+### Fixed
+- **The Partners page no longer shows "Could not open conversation" because one request to the server failed.** The partner's remembered chat stays on screen, readable and ready for a message, instead of being cleared with an error.
+### Improved
+- **Switching partners is much lighter on the server.** Each click used to carry the chats of the partner just left (quick clicks could reach 40 reads per click). Now it is 5 to 9 reads, all for the chat being opened.
+- **After a page reload, a click on a partner shows its chat at once.** Javis remembers each partner's latest chat in the browser, Javis Core included, so the click no longer waits for two requests in a row.
+
+## [0.776.4] - 2026-12-21
+### Security
+- **Workflow history shows an account only the runs of brains it may open.** The `javis_workflow` tool now checks the brain of each run: a run in another brain reads as an unknown id, and the list for a brain the account cannot open is empty. The owner still sees every run as before.
+- **Customer bots no longer get `javis_workflow`.** A stranger chatting with a bot could ask it to list and read the owner's workflow runs in the bot's brain. The tool is now owner-only.
+
+## [0.776.3] - 2026-12-21
+### Fixed
+- Saving workflow steps after switching languages in another tab preserves both versions of the name and description.
+- Imported Agency Agents assistants keep custom roles. Telegram and project commands recognize both original and translated assistant names.
+
+## [0.776.2] - 2026-12-21
+### Fixed
+- Bots hold the whole reply when an owner handoff marker includes Vietnamese accents. Read-only bots in private chats on the shared queue can combine follow-up questions while a reply is being drafted. Personal Zalo skips the typing indicator for reactions alone.
+- The inbox shows all photos in a batch and readable Zalo sticker and contact labels. Voice messages retain transcripts and hide internal instructions. Agent discussions use the configured time zone.
+- Long single-line tool results take less time to process.
+- A local GitHub check timeout blocks the push without starting a code repair. Each repository can set its own time limit through the API.
+
+## [0.776.1] - 2026-12-21
+### Fixed
+- Store packages with translations now show assistant names, roles, workflows and connection instructions in your interface language. Assistants use your selected reply language for assignments.
+
+## [0.776.0] - 2026-12-21
+### Added
+- **Password links go straight to the person's own Telegram or Zalo.** A user-management pack can now have Javis send an invite or reset link to the private chat that person linked with the owner's bot, so whoever pressed reset never sees the link. If it cannot be sent, no link is made and the old password stays.
+- **A pack can leave a notice in one person's bell.** Only that person sees it, not the owner.
+### Fixed
+- **Background results of other accounts now reach their linked Telegram or Zalo chat.** They were refused because that chat is not on the owner's list, so they only showed in the bell.
+
+## [0.775.0] - 2026-12-21
+### Added
+- **An action log and usage per person** for the user management pack: who called which connection, when, allowed or refused, plus each day's turns, tokens and cost. Never the content of chats or what was sent.
+- **The owner can read a person's chats, read only**, on the page `/view-as?id=<account>`. Nothing is sent or changed.
+- **Every look is recorded and the person is told**: one line in the security log for each read, and a notice in their bell (at most once an hour), in their own language.
+
+## [0.774.1] - 2026-12-21
+### Fixed
+- **Opening the Terminal in Javis no longer hangs the whole server.** Starting the shell used to run on the web server's main loop and could block forever when another thread held a lock at that moment: the site stopped answering and Docker reported unhealthy. The shell now starts on its own thread, in a way that cannot get stuck like that; Ctrl-C works as before.
+- **`javis-guard` restarts a hung Javis.** When the container keeps running but stays unhealthy for 2 minutes, the guard restarts it (at most once every 15 minutes). Machines installed earlier need one Redeploy with the new compose file to get the new guard.
+
+## [0.774.0] - 2026-12-21
+### Added
+- **Members set their own background work.** When the user-management pack allows it, a person other than the owner asks Javis in chat for reminders and one-off jobs; at the higher level also loops, in their own sub brain.
+- **My background work** on a member's Account page: see, switch and cancel their own items only.
+### Security
+- A member's background work always runs as that person, on their own confined chat path: only the connections and levels they were granted, no shell. Results go only to their own chats (any other recipient falls back to their bell). A lock, a removal or access taken back pauses the work; it is never handed to the owner. Each person keeps at most 20 reminders, 5 loops and 20 waiting jobs, runs one job at a time, and repeats no faster than every 15 minutes.
+- **Whose model and plan:** a member's background work runs on the main model they picked (if granted), otherwise on the background model the owner set on the Models page, and always spends the owner's API key or subscription plan. A plan (Claude, ChatGPT, Grok, Antigravity) used for several people's work is shared-account use its terms may not allow; set the background model to an API key.
+
+## [0.773.0] - 2026-12-21
+### Added
+- **Accounts other than the owner get their own Bot inbox.** When the user-management pack allows it, an account sees the Chatbot page with only the bots shared with it: at View only it reads their chats, at Reply it gets a box to answer the customer. A reply carries the sender's name and never takes the chat away from its bot. In chat, that account's `inbox_find` and `inbox_reply` reach only those bots too. An older user-management pack that does not declare the inbox permission changes nothing.
+
+## [0.772.0] - 2026-12-21
+### Added
+- **Invite links to set a password.** The person opens the link, picks a password and goes straight into Javis; nobody else ever knows it. A link works once, runs out after 7 days, and also replaces a forgotten password.
+- **Temporary passwords must be changed at the first sign-in.** Signing in with one shows only the "Set your password" screen until the person sets their own.
+- **Members change their own password** in the Security section of their Account page.
+### Security
+- The code in an invite link sits after the `#`, so it never reaches the server or its logs; it is stored hashed, bound to the exact account it was made for, taken back when the account is locked, every failure gets the same answer and tries are limited. Setting a new password signs that account out everywhere else.
+
+## [0.771.0] - 2026-12-21
+### Added
+- **User management gets four new permission questions:** view or reply to customers in one bot account's inbox,
+- **Older packs are not affected.** A pack is asked a new question only when it declares that it answers it. For a
+
+## [0.770.1] - 2026-12-21
+### Security
+- **A person's own Sub Brain opens only for them and the owner.** Before, another account could read it when granted
+- **Removing a person no longer opens their own Sub Brain to others.** The folder stays, open only to the owner, until
+- **The brain permission question now says whether a brain is a main brain or a Sub Brain.**
+
+## [0.770.0] - 2026-12-21
+### Improved
+- **New accounts start in English.** Existing language choices stay in place. In Settings, choose whether replies follow the interface, match each message or use a fixed language.
+- New jobs on the Tasks board remember the language used when assigned. Permission requests and usage limit notices are available in English.
+
+## [0.769.0] - 2026-12-20
+### Added
+- **Everyone's own profile picture on the Account page.** The owner and every other account can add, change or remove their own picture: pick a photo, fit it in the round frame, and it is cropped square, scaled to 256 x 256 and compressed to WebP on the device before it is sent, so it weighs a few dozen KB and carries no location. It shows on the Account item of the menu and next to that person's messages on the Teams page. Nobody can change anyone else's picture.
+
+## [0.768.0] - 2026-12-20
+### Improved
+- **Javis Store packs are on as soon as they are installed, and cards no longer have an off button.** To stop using a pack, uninstall it. The install screen drops the "turn on after install" switch, code packs included, and still shows the full code warning. A pack that was already off gets a Turn on button so it is never stuck.
+
+## [0.767.0] - 2026-12-20
+### Added
+- **Javis counts how many machines run it, on by default.** Once a day it sends a random ID, the version number and whether a permission plugin (the paid add-on) is active. No names, chats, files or any of your data. The counting server keeps no IP address, only daily totals, and deletes everything older than 12 months.
+- **Turn it off at the bottom of the Settings page,** with the "Count this install" switch next to the version number. Off means nothing is sent at all. The counting server is api.javisos.com.
+
+## [0.766.0] - 2026-12-20
+### Added
+- **Each person with their own account can have their own Sub Brain of a main brain.** They open it, write in it and read the main brain through it with no permission to tick; their new chats open there, and the brain picker shows it first, marked "Yours".
+- **An own Sub Brain belongs to that person.** Nobody else writes in it, and others read it only when granted like any brain; the owner's private folders of the main brain stay closed.
+- **Removing an account keeps its Sub Brain, which becomes the owner's.** A new account with the same name does not get it back; a locked account keeps its data.
+### Security
+- **Importing a brain from a zip always drops its owner and its main brain.** The imported brain is a main brain that belongs to nobody; making it someone's Sub Brain is the owner's own step. With no permission provider, an own Sub Brain is closed like everything else.
+
+## [0.765.3] - 2026-12-19
+### Fixed
+- **New chats show your model selection immediately**, even when the default model is out of quota. Javis saves your choice before sending the first message. Until you choose, it prefers the available model you picked most often in the last 30 chats with a manual selection in the same brain. Automatic fallbacks do not count.
+
+## [0.765.2] - 2026-12-19
+### Fixed
+- **Personal Zalo chats show short deletion and recall notices.** New messages, saved history and chat previews hide user and message IDs. Javis only specifies deletion for you or recall when Zalo identifies the action. These notices do not trigger AI replies or repeat on sync.
+
 ## [0.765.1] - 2026-12-18
 ### Fixed
 - **Sending a reply from the agent panel keeps the bot on duty.** The inbox credits the AI even if you edit the card. If you already chose to reply yourself, that choice stays in effect.
