@@ -8,6 +8,165 @@ English entries start at 0.66.0. Every earlier release is described in the Vietn
 
 Format: each release is a `## [x.y.z] - date` block, with changes grouped under `### Added / Fixed / Improved / Security`.
 
+## [0.789.1] - 2026-12-23
+### Security
+- **On Claude Code, Grok Build and Antigravity, Read-only and Auto jobs keep to their scope.** They work on files in Javis's brains, in the folder the job works in and on files you sent in a chat; jobs that were given a shell, and Grok Build or Antigravity jobs in a folder of their own, are as before. For a file elsewhere, copy it into a brain or set the job to Full access. Full access is unchanged.
+- **An image from an outside site Javis does not know shows as a button to load it.** Tap once, and images from that site show by themselves on this device. Images in the brain and from the big services still show at once.
+- **When many places keep typing wrong passwords, Javis for a while only takes sign-ins from a network the owner has signed in from before**, and tells you once. Anyone already signed in is not affected.
+- **The GitHub commands that queue work, review or rerun CI work only from your own chat.** Background jobs can still read the state.
+- **Words in emails, web pages and customer messages are treated as data to read.** When they tell Javis to do something, Javis tells you instead of doing it.
+
+## [0.789.0] - 2026-12-23
+### Added
+- **Pick Cloud once and it works.** With Codex, Send runs in the cloud right away, with no connect and check step. Javis remembers the choice for next time.
+- **Claude Code in the cloud opens on the right project.** Send opens the Claude page with the project and your message filled in, and you press send there. The vendor does not let other apps start a cloud session yet, so the answer stays on the Claude page.
+### Fixed
+- **The button beside the project name shows where the chat really runs.** The line saying the code runs on this machine no longer stays on screen.
+- **Codex answers are no longer lost.** A warning or a network reconnect used to throw away a finished answer.
+- **Cloud chats no longer get stuck.** After a lost connection or a Javis update, send again to go on. If the first turn fails, you can choose the place again.
+### Improved
+- **What is missing is named, with a button to fix it.** For example a missing login, a used up quota, or a project Codex cannot open.
+- **Codex in the cloud can be stopped.** The Stop button now also stops a turn running in the cloud, on Linux and macOS.
+
+## [0.788.1] - 2026-12-23
+### Fixed
+- **Pressing "Check again" on the Update page shows a new release right away.** If Javis had checked by itself in the ten minutes before, the button used to ask nothing and show the old answer, so a release just published did not appear however often it was pressed. Every press now really asks.
+- **A check started by the button no longer gets an older copy from the release server's cache.** The scheduled check every six hours is unchanged.
+
+## [0.788.0] - 2026-12-23
+### Added
+- **Hand over when a person leaves.** The Javis Business pack can see what that person holds (partners, workflows, loops, reminders, board jobs) and move it to someone else or to the owner. Loops are switched off, reminders paused, and board jobs wait for the receiver to read them before they run. An own Sub Brain can move to another person too.
+
+## [0.787.0] - 2026-12-23
+### Added
+- **Accounts can use partners and workflows.** When the Javis Business pack allows it, people chat with a partner, give it a task, read workflow history, and create, edit or delete partners of their own. Without the pack nothing changes.
+- **The owner approves partners others write.** A partner someone on the team writes is a draft that nothing of the owner's runs. The Partners page has an Approve button to read it and put it into the brain, and a Restore button for what they deleted.
+- **Hand a channel to one person.** The person looking after it edits that channel's bot from their Account page and gets a bell notice when a customer needs a person, as the owner does. Tapping the notice opens that chat.
+- **A place for packs on the Chatbot page.** The Channels tab has a spot where an installed pack can show who looks after a channel.
+
+## [0.786.4] - 2026-12-23
+### Security
+- **A bot that answers customers works only with the shop's documents and those of that conversation.** Memory, partners, workflows, your own tasks and appointments, and the files and pictures other customers sent stay yours. A bot at Full access is unchanged.
+- **A reminder a customer asks a bot to set is a name, a text and a time.** Who receives it, a call, a voice note and scripts are yours to choose.
+- **A pack in the Store must be readable code.** One that carries compiled files is refused at the preview, with the file's name.
+- **Signing in to a connection opens web addresses only.** If the server gives any other kind, Javis shows an error instead of opening it.
+- **Buttons in a card work only in an answer from Javis.** The same card in a file, a preview or a message is there to read.
+- **The tools that open apps on the computer are the owner's only, and open by path only files made for viewing**, such as documents, pictures, sound, video and archives.
+- **`javis_code` scripts run in a tighter sandbox**, and can now read dates with `strptime`.
+### Fixed
+- **`JAVIS_RESET_2FA` and `JAVIS_REQUIRE_SETUP_CODE` work on Docker Compose and Hostinger installs.** With an older compose file, add the line to the `environment` block, see Security and accounts.
+
+## [0.786.3] - 2026-12-22
+### Security
+- **The Admin channels on Slack, WhatsApp, Discord and Lark check the sender before anything else.** Someone not allowed yet only gets a pairing code, whether they send a message, a command or a file. People already allowed notice no change.
+- **Customer bots and the group judge on Grok Build no longer use Grok's own tools.** The bot still answers on the model you picked. If a bot's model reaches for a tool twice in a row, you get a notice with what to change.
+- **The HTML preview only takes in the page's own images, fonts, styles and scripts from the brain.** A page someone sent into inbox is shown without any other file, and a page outside the brain only takes in files from its own folder.
+- **Deleting a chat only clears that chat's own folder.**
+- **The Docker install notes now say how to keep the owner account yours.** Set the admin password in advance, or create the account right after installing.
+
+## [0.786.2] - 2026-12-22
+### Fixed
+- **A brain with more than 2,000 notes no longer looks full.** The graph used to stop reading at note 2,000, so the brain picker said "2000+" and the statistics line stayed at 2000. Javis now reads and counts every note, and the numbers shown are the real ones.
+- **Notes past the 2,000 mark no longer drop off the graph with their links.** When a brain has more than 2,000 notes, the picture takes the 2,000 best-connected notes instead of the first 2,000 in folder order, and the statistics line says so, for example "5025 Nodes · 14692 Links · drawing 2000".
+
+## [0.786.1] - 2026-12-22
+### Fixed
+- **The Auto switch on the Partners page changes as soon as it is saved.** The server had saved it, but the switch kept showing the old state until the whole list was read again. On a slow server that took seconds, and when that read failed the switch stayed put as if nothing had been pressed.
+- **A late list read no longer puts a switch back to its old state.** When Auto was switched for several partners in a row, an older read of the list arriving last could overwrite the newer state.
+- **The page says so when the browser blocks the confirmation question.** Turning Auto on did nothing at all when the browser did not show the question. A line now gives the reason and the way out: reload the page and try again.
+
+## [0.786.0] - 2026-12-22
+### Added
+- **A locked Staff item in the System group.** It opens a short intro page: before Javis Business is out, a Tell me when it is out button, and Javis rings the bell once when the Store lists it; after that, an Upgrade button opens the pack's page. Only the owner sees this item.
+- **A plugin can unlock an item.** A plugin that ships with Javis or comes in an installed pack writes `unlocks: staff` in the `menu` of its `plugin.yaml`; its item takes the locked item's place and the lock is gone.
+
+## [0.785.0] - 2026-12-22
+### Improved
+- **The Share links page is now the Sharing page, in the Work group.** Everything shared with other people sits in one place. Each row says whom it is shared with (a public link says "Anyone with the link") and can be revoked right there.
+### Added
+- **A plugin can show what it shared with a team or a person on the Sharing page.** A plugin that ships with Javis or comes in an installed pack calls `ctx.register_share_source`; each kind gets its own filter chip and Revoke button.
+
+## [0.784.0] - 2026-12-21
+### Added
+- **Duplicate an assistant.** The settings of an assistant (Partners page) now have a `Duplicate` button: one press makes a new assistant with the same role, instructions, skills, documents, links, model, thinking level, tags and picture, named with "(copy)". Chats, memory and team memberships are not copied. Javis Core cannot be duplicated.
+
+## [0.783.1] - 2026-12-21
+### Fixed
+- **The terminal no longer keeps a shell nobody watches forever.** If the terminal page closed right as it opened, the shell on the server was never cleaned up, and four of those used up every terminal slot. It is now cleaned up after 30 minutes like any abandoned shell.
+- **The built-in browser always stops when left idle.** When restoring tabs failed during start-up, Chromium kept running and holding memory with no idle timer.
+### Security
+- **When a sign-in session ends, its open connections close too.** After you signed out, removed a device, changed the password, locked an account or the session expired, a tab that was already open could keep chatting, typing in the terminal and driving the browser. The server now closes those connections at once, and that tab returns to the sign-in screen within a few seconds.
+- **Other devices and running work are not affected.** The device that changes the password reconnects by itself within a few seconds without signing in again, and a chat turn in progress still finishes and saves its result, as when you close a tab.
+
+## [0.783.0] - 2026-12-21
+### Improved
+- **Team chat: one member answers each message, and only that member reads the context.** A message that names nobody now goes through the leader's router: one small call on the background model that reads only the new message, the last few messages and the member list, then picks exactly one member. Before, the leader always answered with the whole context and other members could then join in.
+- **Easy messages think less.** The router rates each message: a "thank you" runs at a low thinking level, a planning request runs at the member's own level. The level only goes down, never above what is set for the member.
+- **Naming a member (@) skips the router.** The message goes straight to that member as before. If the router fails or is slow, the leader answers as it used to, so no answer is lost.
+
+## [0.782.3] - 2026-12-21
+### Improved
+- **Partner cards are tidier, with no row of tag chips under the name.** To see one tag, pick it in the "All agents" filter above the list. The full tag list still shows when you hover a card and in its (i) panel.
+
+## [0.782.2] - 2026-12-21
+### Fixed
+- **Desktop installs no longer fetch their history from the release server piece by piece.** The Windows and macOS installers download Javis in a compact form, so every look at the change history meant thousands of small downloads. Javis now downloads the missing part once (about 100 MB, in the background a few minutes after it starts) and does not need to ask the server again. Docker installs are not affected.
+
+## [0.782.1] - 2026-12-21
+### Fixed
+- **Javis no longer keeps asking the release server.** The newest version number is asked once every six hours (each machine at a slightly different time) and once when Javis starts, and the answer is kept on the machine. Before, every page load asked again, and some machines asked thousands of times a day.
+- **The changelog and community news download only when a new release is out.** The Update page and the news bell read the kept copy, so they open faster. A new community post now arrives with the next release. The `Check again` button can still ask early, at most once every 10 minutes.
+- **A connection that fails to start no longer downloads its package every 20 seconds.** For connections run through `npx` (such as Zalo), automatic retries now spread out: 1 minute, 5 minutes, 30 minutes, then 6 hours. Pressing test, saving the connection or signing in again retries at once.
+
+## [0.782.0] - 2026-12-21
+### Added
+- **Set up Cloud in GitHub chat.** Click Local and choose Cloud. Javis checks the account and project, guides you through connecting Codex or Claude Code and keeps your draft intact. No Docker or environment changes are required.
+
+## [0.781.2] - 2026-12-21
+### Improved
+- **Choose Cloud or Local in GitHub chat.** Select a repository to see the picker after updating. It defaults to Local when Cloud is off. No Docker changes are required to see it.
+### Fixed
+- **GitHub chat in the cloud.** Codex gets an empty Git repository for new and resumed turns. Claude Code checks the environment and uses a dedicated verified session for Anthropic-hosted runs.
+
+## [0.781.1] - 2026-12-21
+### Security
+- **After signing out, the browser no longer keeps chat content.** After a sign-out the browser could still hold a copy of the main chat, the goals set for a chat, a message typed but not yet delivered, and lists of chat ids. All of it is now removed together, by all three sign-out buttons (the Settings window, the Account page, the set-password screen).
+- **Other open tabs leave too.** With Javis open in two tabs, signing out in one makes the other reload to the sign-in screen, and it no longer writes the chat back into the browser, even when an answer arrives at that very moment.
+
+## [0.781.0] - 2026-12-21
+### Added
+- **Choose where to run code in GitHub chat.** With the experimental picker enabled, choose Local or a verified Cloud connection. The chat keeps its repository, branch and model after the first accepted message.
+
+## [0.780.1] - 2026-12-21
+### Fixed
+- Chatbots now excerpt long passages around matching terms. Price lists that repeat common words are less likely to crowd out a matching product code.
+
+## [0.780.0] - 2026-12-21
+### Added
+- **OpenCode Go on the OpenAI Compatible card.** Pick OpenCode Go from the list and paste the API key to use the Go plan's OpenAI-format models (GLM, Kimi, DeepSeek...). Javis sends the `x-opencode-session` header OpenCode Go requires, one id per conversation, so there is no 400 MissingSessionID and no header to add by hand.
+
+## [0.779.1] - 2026-12-21
+### Fixed
+- **Quick clicks across partners no longer bring extra requests along.** After 0.776.5, every partner clicked past still left one read in the next chat open. The next open now reads only the chat being opened.
+### Security
+- **Signing out removes the chats kept in the browser.** On a shared machine, the sign-out button in the Settings window used to leave the chat copies kept in the browser, and both sign-out buttons (the Settings window and the Account page) left the main chat's latest messages, the partner on screen and each partner's last chat. These are now removed on sign-out. A few smaller notes, such as a chat's goal, still stay. Nothing changes on the server.
+
+## [0.779.0] - 2026-12-21
+### Added
+- Set separate bot hours for each weekday. In private Messenger and Zalo OA chats in AI mode, opt into an off-hours reply after a customer has waited for staff.
+- See dates while scrolling. Agent discussions default to chat-specific rules and distinguish private chat access from permission to teach the bot in groups.
+- Local MCP sign-in can use a short callback path for selected hosts.
+### Fixed
+- Messenger bots preserve the order of text and photos. Bots can combine new messages before sending when no tool ran during composition.
+- Reports with a deduplication key track each delivery channel separately. Javis retries eligible Telegram reports after connection failures.
+- Personal Zalo can handle delayed messages after reconnecting. Update Pancake Chat to 1.4.0 to distinguish groups, staff and automated messages.
+- Antigravity isolates permissions between turns and checks account availability. Teams retain more context and select a compatible model on quota exhaustion.
+- Claude Code can finish a reply when a timed-out command automatically moves to the background. Ollama Local retries an empty streamed reply after a tool call.
+
+## [0.778.0] - 2026-12-21
+### Improved
+- **The interface no longer slows down with background work.** On a machine with few cores (a 2-core VPS, say), many engines and background jobs running together made every click wait in line for the CPU, and a chat could fail to open. The engines (Claude Code, Codex, Grok, Antigravity), the shell commands they run and scheduled scripts now step back from the CPU in favour of the web server. Background work hardly slows down, since it only yields at the moment the interface needs the CPU. Works on Linux and macOS, for processes started after the update. The engine that answers in a voice call keeps its priority.
+
 ## [0.777.1] - 2026-12-21
 ### Fixed
 - Chatbot settings now show the correct version for tag filtering. Update the Pancake chat pack to 1.3.3 or later before enabling the filter.

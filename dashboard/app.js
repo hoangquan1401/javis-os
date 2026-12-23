@@ -50,7 +50,7 @@ function updateStopBtn() {
   // đang làm để không tốn thêm diện tích"): Stop and the add-on send share ONE spot. Text or an attachment in the box
   // turns Stop into send; emptying the box brings Stop back.
   const boSung = coTheGuiBoSung();
-  stopBtn.style.display = active && !boSung ? "flex" : "none";
+  stopBtn.style.display = active && !boSung && !window.JavisExecution?.unstoppable() ? "flex" : "none";
   // With Stop gone, the send in its spot must be pressable: text that arrives without a keystroke (dictation, an
   // attachment) only reaches this function, not syncActiveUI, so the lock is refreshed here too.
   if (isProcessing) sendBtn.disabled = !boSung || (sendBtn.dataset || {}).wsLock === "1";
@@ -85,6 +85,7 @@ function syncActiveUI() {
 }
 
 function stopCurrent() {
+  if (window.JavisExecution?.unstoppable()) return;
   try { ketThucTheoLoi(false); } catch (e) {}
   voice.stopSpeaking();
   const sid = savedSessionId;
@@ -1256,6 +1257,7 @@ function handleMessage(data) {
     // again from this browser's own copy of the chat (restoreSession), so an answer finished while it was closed never
     // showed: only a reconnect used to ask the server. One cheap read of the last message, a reload only when it differs.
     setTimeout(_dongBoNeuLech, 300);
+    if (_daChao) window.JavisExecution?.reconnect();
     _baoDutVeMayChu();
     // Nhóm chat (0.142.0): gói team_message/team_replies lỡ trong lúc mất kết nối không được gửi lại, nên trang Nhóm
     // tự tải lại tin và kết cục lượt trả lời của nhóm đang mở khi socket nối lại.
@@ -1320,6 +1322,7 @@ function handleMessage(data) {
     if(data.type==='turn_done' && data.session_id===savedSessionId && _tinChoLuot) guiTinCho();
     return;
   }
+  if (data.type === "execution") { window.JavisExecution?.event(data); return; }
   if (data.type === "chat_ack") { _onChatAck(data); return; }
   if (data.type === "ui_action") {
     // Tool javis_ui (server) bảo dashboard mở trang / file / việc. ui-actions.js kiểm rồi làm
@@ -1695,6 +1698,7 @@ function handleMessage(data) {
   } else if (data.type === "system") {
     if (isActive) appendJavisMessage(data.content);
   } else if (data.type === "turn_done") {
+    window.JavisExecution?.done(data.session_id);
     // Lượt của phiên này kết thúc (xong / lỗi / bị dừng): bỏ cờ chạy, dọn buffer, refresh Lịch sử.
     // turn_done của lượt ĐÃ DỪNG mà về sau khi lượt mới đã gửi (câu nói chen ngang, lưới thời
     // gian nổ trước) thì chỉ là tiếng vọng: bỏ qua, không xoá trạng thái lượt mới đang chạy.
@@ -1890,7 +1894,9 @@ const ACK_WAIT_MS = 15000, UNACKED_TTL_MS = 30 * 60 * 1000;
 const MAX_RESENDS = 3;
 function _saveUnacked() {
   try {
-    if (_unacked.length) localStorage.setItem(UNACKED_KEY, JSON.stringify(_unacked.slice(-10)));
+    if (typeof window !== "undefined" && window.JavisChatCache && window.JavisChatCache.left()) return;   // signed out since this page loaded: keep nothing
+    const persist = _unacked.filter(u => u.payload?.execution?.effective_target !== "cloud");
+    if (persist.length) localStorage.setItem(UNACKED_KEY, JSON.stringify(persist.slice(-10)));
     else localStorage.removeItem(UNACKED_KEY);
   } catch (e) {}
 }
@@ -1954,6 +1960,15 @@ function _resendUnacked() {
   });
 }
 function _onChatAck(d) {
+  const waiting = _unacked.find(u => u.id === d.client_msg_id);
+  if (waiting && (waiting.payload?.execution || d.execution_error)) {
+    window.JavisExecution?.release(d.session_id, d.execution_error);
+    if (d.rejected) {
+      const rejected = turns[d.session_id];
+      if (rejected?.restoreExecution) { rejected.executionRejected = true; rejected.restoreExecution(); }
+      else keepUnsentDraft(d.session_id, waiting.payload.brain, waiting.msg, waiting.atts, false);
+    } else if (turns[d.session_id]) delete turns[d.session_id].restoreExecution;
+  }
   _dropUnacked(d.client_msg_id);
   if (!d.dup || d.running) return;
   // The server already had this message and its turn ended while the socket was down: close the turn here and load
@@ -2118,6 +2133,20 @@ function sendMessage(text, opts) {
     _quote = null;
     renderChips();
   }
+  const queuedSid = savedSessionId, payloadBrain = window.JavisSessions?.brain();
+  if (queuedSid && turns[queuedSid]?.running && window.JavisExecution?.enqueue(msg,
+      atts.length || _tuGiong || handsFree || _slash.type !== "passthrough", (text, ready) => {
+        if (ready && savedSessionId === queuedSid && !chatInput.value && !_tinChoLuot &&
+            !handsFree && voiceMode !== "live") {
+          _tinChoLuot = text; _tinChoOpts = null;
+          guiTinCho();
+        } else keepUnsentDraft(queuedSid, payloadBrain, text, [], false);
+      })) return;
+  const skippedRepo = window.JavisExecution?.skipped();
+  const execution = window.JavisExecution?.beforeSend(
+    atts.length || _tuGiong || handsFree || _slash.type !== "passthrough" || voiceMode === "live",
+    savedSessionId && turns[savedSessionId]?.running, msg);
+  if (execution === false) return;
   const firstMessage = !savedSessionId;
   let modelSaved = true, modelClaim;
   if (!savedSessionId) {
@@ -2129,7 +2158,7 @@ function sendMessage(text, opts) {
     try { if (window.JavisPinnedFolder) _pinWait = window.JavisPinnedFolder.claimPending(savedSessionId); } catch (e) {}
     // Claim repositories after the folder pin. Both rewrite the folder list.
     try {
-      if (window.JavisGithubRepos) {
+      if (!execution && window.JavisGithubRepos) {
         const _sidNew = savedSessionId;
         _pinWait = (_pinWait || Promise.resolve()).then(() => window.JavisGithubRepos.claimPending(_sidNew), () => window.JavisGithubRepos.claimPending(_sidNew));
       }
@@ -2216,7 +2245,7 @@ function sendMessage(text, opts) {
   } catch (e) {}
   // Keep upload URLs for previews after reload.
   const draftTurn = recordTurn("user", msg, atts.map(a => ({ name: a.name, kind: a.kind, url: a.url || "" })));
-  if (_pinWait || modelClaim) {
+  if (_pinWait || modelClaim || execution) {
     draftTurn.unsent = atts.map(({name, kind, path, url, sources, attachments}) =>
       ({name, kind, path, url, sources, attachments}));
     persistSession();
@@ -2240,7 +2269,7 @@ function sendMessage(text, opts) {
     }
   }
   // Attach pinned files and UI context every turn. Voice context also applies to hands-free typing.
-  outMsg = boiNguCanh(outMsg, _tuGiong || handsFree);
+  if (execution?.effective_target !== "cloud") outMsg = boiNguCanh(outMsg, _tuGiong || handsFree);
 
   chatInput.value = ""; chatInput.style.height = "auto";
   clearAttachments();
@@ -2258,13 +2287,33 @@ function sendMessage(text, opts) {
                           voice: _tuGiong || handsFree, origin_chat: _goc,
                           voice_input: _tuGiong, voice_turn_id: String(turns[sid].id),
                           wf_run: !!(opts && opts.wfRun), ...(adaptiveMeta || {}) };
+  if (skippedRepo) payload.execution_skip = skippedRepo;
   const sendingTurn = turns[sid];
   let cancelled = false;
   if (modelClaim) {
     _pinWait = Promise.all([Promise.resolve(_pinWait).catch(() => {}),
       modelClaim.then(ok => { modelSaved = ok; }, () => { modelSaved = false; })]);
   }
+  if (execution) {
+    _pinWait = Promise.resolve(_pinWait).then(async () => {
+      if (cancelled || !modelSaved || sid !== savedSessionId) { modelSaved = false; return; }
+      payload.execution = await window.JavisExecution.claim(sid, execution);
+      if (execution.effective_target === "cloud") payload.execution_text = msg;
+    }).catch(e => {
+      modelSaved = false; sendingTurn.executionRejected = true;
+      window.JavisExecution.release(sid, e.message);
+    });
+  }
+  if (execution || firstMessage) {
+    sendingTurn.restoreExecution = () => {
+      if (restoreDraft()) {
+        chatInput.value = chatInput.value ? msg + "\n" + chatInput.value : msg;
+        runActions(turn.turnDone()); syncActiveUI();
+      }
+    };
+  }
   const restoreDraft = () => {
+    if (execution && !sendingTurn.executionRejected) window.JavisExecution.release(sid);
     if (cancelled || turns[sid] !== sendingTurn) return false;
     delete sendingTurn.cancelPending;
     sendingTurn.running = false;
@@ -2397,6 +2446,9 @@ window.JavisWsSend = function (obj) {
 // ============================================
 function persistSession() {
   try {
+    // This browser signed out after the page loaded (chat-cache.js, "Leaving"): a message that still arrives here,
+    // in this tab before it reloads or in another tab, must not put the chat back.
+    if (typeof window !== "undefined" && window.JavisChatCache && window.JavisChatCache.left()) return;
     localStorage.setItem(SESSION_KEY, JSON.stringify({
       convo: convo.slice(-200),
       sessionId: savedSessionId,
@@ -2813,8 +2865,8 @@ function _taiPhien(id, ahead) {
   const cur = _phienDangTai.get(id);
   if (cur && Date.now() - (cur.at || 0) < STALE_MS) return cur;
   const ask = () => fetch(_urlPhien(id));
-  const gop = ahead && typeof window !== "undefined" ? window.JavisFetchGop : null;
-  const p = (gop && gop.aside ? gop.aside(ask) : ask()).then(r => r.json()).then(sess => {
+  const batcher = ahead && typeof window !== "undefined" ? window.JavisFetchGop : null;
+  const p = (batcher && batcher.aside ? batcher.aside(ask) : ask()).then(r => r.json()).then(sess => {
     if (sess && !sess.error) _ghiCachePhien(id, sess);
     return sess;
   }).finally(() => { if (_phienDangTai.get(id) === p) _phienDangTai.delete(id); });
@@ -3408,7 +3460,7 @@ function createStreamingBubble() {
 // tin mới luôn tải ảnh mới, còn tin cũ giữ URL cũ nên không tải lại vô cớ.
 function markdownToHtml(text, brain, anhV) {
   // Render đầy đủ (markdown + tô màu code + artifact) nằm ở chat-render.js.
-  if (typeof window.mdToHtml === "function") return window.mdToHtml(text, brain, anhV ? { anhV: String(anhV) } : undefined);
+  if (typeof window.mdToHtml === "function") return window.mdToHtml(text, brain, { chat: true, anhV: anhV ? String(anhV) : "" });
   // Fallback nếu chat-render.js chưa nạp: bộ render gọn cũ (không có artifact).
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   const safeHref = (x) => /^(https?:\/\/|mailto:|\/)/i.test((x || "").trim()) ? x : "";
@@ -3905,12 +3957,19 @@ const graphStats = document.getElementById("graphStats");
 // loads BEFORE the dictionary, t() then returns the bare key (`app.graph_stats`) and it would stay stuck there.
 // An error (models.err) is an already joined string, so it is not kept.
 let _graphStatsCuoi = null;
+// Notes and links the brain holds that the picture does not draw (2026-12-22): above the server's draw limit the
+// picture is the best-connected notes only, and the line then says the brain's real numbers plus how many are drawn.
+// `more`: the server's scan stopped at its guard, so the brain holds at least this many notes.
+let _graphRest = { n: 0, l: 0, more: false };
+function graphStatsText(v) {
+  return window.t(v.drawn ? "app.graph_stats_part" : "app.graph_stats", { n: v.n + (v.more ? "+" : ""), l: v.l, drawn: v.drawn });
+}
 function veGraphStats(n, l) {
-  _graphStatsCuoi = { n: n, l: l };
-  graphStats.textContent = window.t("app.graph_stats", { n: n, l: l });
+  _graphStatsCuoi = { n: n + _graphRest.n, l: l + _graphRest.l, drawn: _graphRest.n ? n : 0, more: _graphRest.more };
+  graphStats.textContent = graphStatsText(_graphStatsCuoi);
 }
 window.addEventListener("javis:i18n", () => {
-  if (_graphStatsCuoi) graphStats.textContent = window.t("app.graph_stats", _graphStatsCuoi);
+  if (_graphStatsCuoi) graphStats.textContent = graphStatsText(_graphStatsCuoi);
 });
 const graphSource = document.getElementById("graphSource");
 let javisGraph = null;
@@ -4052,6 +4111,8 @@ async function reloadGraph() {
   try {
     const data = await javisGraph.load(query);
     const stats = data.stats || {};
+    _graphRest = { n: Math.max(0, stats.trimmed || 0), l: Math.max(0, (stats.all_links || 0) - (stats.total_links || 0)),
+                   more: !!stats.scan_capped };
     veGraphStats(stats.total_notes, stats.total_links);
     renderConceptLabels(data.categories || [], stats.total_notes || 0);
   } catch (e) { _graphStatsCuoi = null; graphStats.textContent = window.t("models.err") + " " + e.message; }
@@ -5946,7 +6007,10 @@ if (document.getElementById("settingsBtn")) {
     } catch (err) { bao(false, window.t("app.err_net_low")); }
   });
   document.getElementById("logoutBtn").addEventListener("click", async () => {
-    await fetch("/auth/logout", { method: "POST" }); location.reload();
+    await fetch("/auth/logout", { method: "POST" });
+    // Every chat copy kept in this browser leaves with the session, in every open tab (chat-cache.js, "Leaving").
+    try { if (window.JavisChatCache) await window.JavisChatCache.leave(); } catch (e) {}
+    location.reload();
   });
   document.getElementById("disableAuthBtn").addEventListener("click", async (e) => {
     const curEl = document.getElementById("setAuthCur");

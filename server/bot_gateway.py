@@ -254,6 +254,28 @@ class HangLuot:
     `_cho`, `_stop`.
     """
 
+    # Who may use this bot at all: gate_fn(text, meta) -> None (allowed) or {"reply": ...} (refused, "" = stay quiet).
+    # Set by `owner_channels` on the owner's channels. It runs before commands, /stop and attachments, where
+    # `precheck_fn` runs after them (a customer bot answers /id to people it does not talk to yet).
+    gate_fn = None
+
+    async def _refused(self, client, chat, meta) -> bool:
+        """True when `gate_fn` turns this sender away; its reply, if any, is sent here. Fails CLOSED: a gate that breaks
+        lets nobody in. A channel calls it before it downloads or transcribes anything, `_dispatch` calls it again."""
+        if self.gate_fn is None:
+            return False
+        try:
+            refusal = self.gate_fn("", meta or {})
+        except Exception as e:  # noqa: BLE001
+            print(f"[bot gate] {type(e).__name__}: {e}", file=sys.stderr)
+            return True
+        if refusal is None:
+            return False
+        reply = str((refusal or {}).get("reply") or "")
+        if reply:
+            await self._send(client, chat, reply)
+        return True
+
     @property
     def _steer_meta(self):
         """chat -> meta of the latest message held for its running turn (created on first use: the channel classes
@@ -322,6 +344,8 @@ class HangLuot:
         return bool(t and not t.done())
 
     async def _dispatch(self, client, chat, text, meta=None):
+        if await self._refused(client, chat, meta):
+            return
         # Lệnh bắt đầu bằng /
         if text.startswith("/"):
             head = text.split(maxsplit=1)
@@ -493,14 +517,16 @@ class HangLuot:
         """Issue #1873: a customer often sends a thought as several messages (an ad's prefilled question, then two
         quick-reply taps 12 seconds later). Answering the first at once sent two separate replies. Wait until the chat
         has been quiet for `wait` seconds, then answer everything in ONE turn, as personal Zalo has done since 0.128.0."""
-        task = asyncio.create_task(self._gather_then_answer(client, chat, text, meta, wait))
-        self._current[chat] = task
-        task.add_done_callback(lambda t, c=chat: self._xong_luot(client, c, t))
-
-    async def _gather_then_answer(self, client, chat, text, meta, wait):
+        # Publish the buffer before scheduling. Two lookups can finish in the same
+        # event-loop tick, before the gathering task has run its first instruction.
         now = time.monotonic()
         g = {"texts": [(arrival_key(meta), str(text or ""))], "meta": meta, "last": now, "start": now}
         self._gathering[chat] = g
+        task = asyncio.create_task(self._gather_then_answer(client, chat, g, wait))
+        self._current[chat] = task
+        task.add_done_callback(lambda t, c=chat: self._xong_luot(client, c, t))
+
+    async def _gather_then_answer(self, client, chat, g, wait):
         try:
             while True:
                 now = time.monotonic()
@@ -523,6 +549,7 @@ class HangLuot:
         """Dọn task đã xong (tránh phình theo thời gian) rồi chạy nốt phần đang xếp hàng."""
         if self._current.get(chat) is task:
             self._current.pop(chat, None)
+            self._gathering.pop(chat, None)  # also when cancelled before the coroutine started
         cho = self._cho.pop(chat, None)
         # Bị /stop cắt ngang thì bỏ luôn hàng chờ: người ta bảo dừng chứ không bảo trả lời tiếp.
         if task.cancelled() or self._stop:

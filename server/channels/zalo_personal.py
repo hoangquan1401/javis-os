@@ -858,7 +858,7 @@ class Transport:
         url = str((ev.get("metadata") or {}).get("image_url") or "")
         if not nguoi or not url or (minh and nguoi == minh):
             return False
-        if time.time() - float(ev.get("created_at") or 0) > zc.TUOI_TOI_DA:
+        if zc.too_old(ev, time.time()):
             return False
         try:
             self.policy.nho_anh({"chat_id": thread, "chat_type": "group", "user_id": nguoi, "co_anh": True,
@@ -953,7 +953,7 @@ class Transport:
             return text, [], False
         ddir = self.download_dir(thread) if callable(self.download_dir) else self.download_dir
         inbox = Path(ddir) if ddir else None
-        # `inbox/khach`, or the chat's own folder under it (2026-12-17, `chatbot_runtime.chat_folder`).
+        # `inbox/khach`, or the chat's own folder under it (2026-12-17, `bot_paths.chat_folder`).
         if inbox is None or ("inbox", "khach") not in (inbox.parts[-2:], inbox.parts[-3:-1]):
             raise ValueError("thiếu thư mục inbox/khach của brain bot")
         da_tai = []
@@ -1106,7 +1106,7 @@ class Transport:
         # bot's yield time (`zc.tay_im_cua`, default `CHO_CHU_TRA_LOI`) has passed since the owner's LAST hand-typed
         # message; in groups this happens only when the bot's yield time was saved explicitly (`zc.yield_explicit`).
         sau_chu_im = bool((ev.get("metadata") or {}).get("sau_chu_im"))
-        if time.time() - float(ev.get("created_at") or 0) > zc.TUOI_TOI_DA and not sau_chu_im:
+        if zc.too_old(ev, time.time()) and not sau_chu_im:
             return
         # With a 0-minute yield the bot does not go quiet, but a private message the owner has already answered by
         # hand is not answered again under the owner's name (held turns are filtered the same way in `xa_cho_chu`).

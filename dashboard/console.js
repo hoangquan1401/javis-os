@@ -124,8 +124,10 @@
   // Thứ tự & thành viên đổi ở đây; RAIL_ITEMS vẫn là nguồn icon/label + tra cứu cho go().
   const RAIL_GROUPS = [
     // Voice commands use stable group ids. Keep Work first and System pinned at the bottom.
-    { id: "viec", get label() { return t("nav.group.viec"); },        icon: GICON.viec,        ids: ["tasks", "workspace", "teams", "conversations"] },
-    { id: "bo_nao", get label() { return t("nav.group.bo_nao"); },      icon: GICON.bo_nao,      ids: ["home", "files", "learn", "share"] },
+    { id: "viec", get label() { return t("nav.group.viec"); },        icon: GICON.viec,        ids: ["tasks", "workspace", "teams", "conversations", "share"] },
+    // 2026-12-21: Sharing moved from Brain to Work. It lists everything handed to other people (public links, and
+    // what a plugin shared with a team or a person), which is part of working with others, not of the brain.
+    { id: "bo_nao", get label() { return t("nav.group.bo_nao"); },      icon: GICON.bo_nao,      ids: ["home", "files", "learn"] },
     // 0.347.0: the "Code" group is gone (owner, 27/10/2026): every chat now works in a folder and
     // can code, so a separate Coding area is redundant. Terminal lives here; Coding stays a real
     // page (old links, voice commands) but is hidden from the rail, see RAIL_AN.
@@ -164,8 +166,19 @@
   // it always was.
   let _railPlugins = [];
   const _pluginRailItems = {};
+  // 2026-12-21: the owner's locked items for paid features (server/locked_slots.py, rail-layout.js lockedItems). A tap
+  // opens the slot's intro page (locked-page.js); a plugin item that unlocks the slot takes its place.
+  let _railLocked = [];
+  const _lockRailItems = {};
   function railItem(id) {
     if (RAIL_BY_ID[id]) return RAIL_BY_ID[id];
+    const l = _railLocked.find(x => x.id === id);
+    if (l) {
+      if (!_lockRailItems[id] || _lockRailItems[id].src !== l) {
+        _lockRailItems[id] = { id, src: l, locked: true, icon: ic(l.icon), get label() { return t(`lock.${this.src.slot}.label`); } };
+      }
+      return _lockRailItems[id];
+    }
     const p = _railPlugins.find(x => x.id === id);
     if (!p) return null;
     if (!_pluginRailItems[id] || _pluginRailItems[id].src !== p) {
@@ -195,7 +208,7 @@
   function railGroupIds(useOrder = true) {
     const L = typeof window !== "undefined" ? window.JavisRailLayout : null;
     if (!L) return RAIL_GROUPS.map(g => ({ id: g.id, ids: (g.ids || []).filter(pageOpen) }));
-    const base = L.groupIds(RAIL_GROUPS, _railPlugins);
+    const base = L.groupIds(RAIL_GROUPS, _railPlugins, isMember() ? [] : _railLocked);
     const out = useOrder && _menuOrder ? L.applyOrder(base, _menuOrder) : base;
     return isMember() ? L.memberGroups(out) : out;
   }
@@ -278,15 +291,20 @@
     } catch (e) { return; }
     _railTick();
   }
-  async function loadPluginMenu() {
+  let _pluginMenuP = null;
+  function loadPluginMenu() { return (_pluginMenuP = _loadPluginMenu()); }
+  async function _loadPluginMenu() {
     const L = window.JavisRailLayout;
     if (!L) return;
-    let raw = [];
+    let raw = [], locked = [];
     try {
       const r = await fetch("/ui/plugin-menu", { credentials: "same-origin" });
-      raw = r.ok ? ((await r.json()) || {}).items : [];
+      const d = r.ok ? ((await r.json()) || {}) : {};
+      raw = d.items || [];
+      locked = d.locked || [];
     } catch (e) { return; }
     _railPlugins = L.pluginItems(raw);
+    _railLocked = isMember() ? [] : L.lockedItems(locked, _railPlugins);
     _railPlugins.forEach(p => { try { if (window.JavisI18n && JavisI18n.addStrings) JavisI18n.addStrings(p.strings); } catch (e) {} });
     try { const s = Alpine.store("nav"); s.i18nTick++; } catch (e) {}
   }
@@ -319,7 +337,7 @@
   function groupLabelOf(id) {
     if (RAIL_TOP.includes(id)) return "";   // a top row belongs to no group: leave the open group as it is
     if (["pet", "usage", "logs", "runtime"].includes(id)) id = "settings";
-    const p = _railPlugins.find(x => x.id === id);
+    const p = _railPlugins.find(x => x.id === id) || _railLocked.find(x => x.id === id);
     const g = RAIL_GROUPS.find(gr => (p ? gr.id === p.group : (gr.ids || []).includes(id)));
     return g ? g.label : (RAIL_GROUPS.find(gr => gr.id === "bo_nao") || RAIL_GROUPS[0] || {}).label || "";
   }
@@ -373,6 +391,33 @@
     window.addEventListener("javis-theme-change", passTheme);
     _pageLeave = () => { window.removeEventListener("javis-theme-change", passTheme); el.classList.remove("cview-flush"); };
   }
+
+  // 2026-12-21: a locked item's intro page (locked-page.js, lazy group "locked"): what the paid feature does and either
+  // "Tell me when it is out" or "Upgrade". Pure intro, no permission screen. Once a plugin unlocks the slot, its own
+  // page opens instead (an old link, a bell notice).
+  async function renderLockPage(el, id) {
+    const gen = _renderGen;
+    el.innerHTML = `<div class="pg-loading pg-page">${esc(window.t("common.loading"))}</div>`;
+    // Read the menu again (the server answers from caches, no network): the Store check may have found the pack
+    // after the first load, and the bell notice it rang opens this page expecting the Upgrade state (review 2026-12-21).
+    if (_pluginMenuP) { try { await _pluginMenuP; } catch (e) {} }
+    try { await _loadPluginMenu(); } catch (e) {}
+    if (!window.JavisLockedPage && window.JavisNapCham) { try { await window.JavisNapCham.cho(["locked"]); } catch (e) {} }
+    if (gen !== _renderGen) return;
+    const slot = String(id).slice(5);
+    const opener = _railPlugins.find(p => p.unlocks === slot);
+    if (opener) { Alpine.store("nav").go(opener.id); return; }
+    const item = _railLocked.find(x => x.id === id);
+    if (!item || !window.JavisLockedPage) {
+      el.innerHTML = '<div class="plugin-gone">' + esc(window.t("lock.gone")) + "</div>";
+      return;
+    }
+    window.JavisLockedPage.render(el, item, {
+      back: () => Alpine.store("nav").go(_pagePrev && _pagePrev !== id && _pagePrev !== OWNER_ONLY_PAGE ? _pagePrev : "chat"),
+      packs: () => Alpine.store("nav").go("packs"),
+    });
+  }
+  let _pagePrev = "";
 
   // Trang tách từ Studio cũ - render container rồi gọi loader trong studio.js (window.JavisStudio).
   const STUDIO_PAGES = ["skills"];
@@ -655,6 +700,7 @@
       const leave = _pageLeave; _pageLeave = null;
       if (start != null) saveViewport(store.active, body());
       if (leave) { try { leave(); } catch (e) {} }   // dọn trang cũ trước khi thay nội dung
+      if (store.active !== id) _pagePrev = store.active;
       // (Trước 0.12.4 ở đây còn một nhát thu lớp chat phóng to. Lớp nổi đó đã bỏ - phóng to
       // giờ là chuyển hẳn sang trang Trò chuyện, và _pageLeave ở trên đã trả node về HUD.)
       store.active = id;
@@ -862,14 +908,18 @@
     // provider presets and the CLI updates) were already in; the Apps page (mcp, above) by console-apps.js.
     models: ["models"],
     resources: ["resources"],
+    // 2026-12-21: the Sharing page is drawn by share-page.js.
+    share: ["share"],
   };
   // C6: a member's Chatbot page is member-inbox.js.
   Object.defineProperty(NHOM_TRANG, "conversations", { enumerable: true, get: () => isMember() ? ["memberinbox"] : ["hoithoai"] });
+  // 2026-12-21: every locked item's intro page ("lock:<slot>") is drawn by locked-page.js. Never for a member.
+  const pageGroupsOf = (id) => NHOM_TRANG[id] || (String(id).indexOf("lock:") === 0 && !isMember() ? ["locked"] : null);
   // Performance (2026-11-05): pointing at (or touching) a page in the side rail starts loading that page's code, so by the
   // time the click lands it is usually there. Costs nothing on a group that is already loaded.
   document.addEventListener("pointerover", (e) => {
     const b = e.target && e.target.closest ? e.target.closest(".rail-item[data-page]") : null;
-    const nhom = b && NHOM_TRANG[b.dataset.page];
+    const nhom = b && pageGroupsOf(b.dataset.page);
     if (nhom && window.JavisNapCham && !window.JavisNapCham.daXong(nhom)) window.JavisNapCham.cho(nhom);
   }, { passive: true });
   // Tab Hội thoại cần chọn khi conversations.js còn chưa nạp (navigateTo("chatbots") lúc đầu): renderPage chọn hộ sau khi nạp.
@@ -990,6 +1040,7 @@
     if (id === "conversations" && isMember()) return window.JavisMemberInbox?.render(el);
     if (id === "chat")     return renderChat(el);
     if (String(id).indexOf("ext:") === 0) return renderPluginPage(el, id);
+    if (String(id).indexOf("lock:") === 0) return renderLockPage(el, id);
     if (id === "resources") {
       if (!window.JavisResources) {
         el.innerHTML = placeholder(id, window.t("res.error"));
@@ -1009,7 +1060,11 @@
       if (id === "logs") return CS.renderLogs(el);
       return CS.renderUsage(el);
     }
-    if (id === "share") return renderSharePage(el);
+    if (id === "share") {
+      if (window.JavisSharePage) return window.JavisSharePage.render(el);
+      el.innerHTML = placeholder("share", window.t("cs.mod_not_ready", { ten: "share-page.js" }));
+      return;
+    }
     // 2026-12-14: the Models page is drawn by console-models.js and the Apps page by console-apps.js (lazy groups
     // "models" and "apps", awaited above).
     if (id === "models" || id === "mcp") {
@@ -3797,8 +3852,9 @@
     const lo = document.getElementById("acLogout");
     if (lo) lo.onclick = async () => {
       await fetch("/auth/logout", { method: "POST" });
-      // 2026-11-08: chats kept in this browser for a quick first paint (chat-cache.js) leave with the session.
-      try { if (window.JavisChatCache) await window.JavisChatCache.clear(); } catch (e) {}
+      // Every chat copy kept in this browser leaves with the session, in every open tab (chat-cache.js, "Leaving").
+      // (clear: a page opened before an update still holds the earlier chat-cache.js, which only had that.)
+      try { const kept = window.JavisChatCache; if (kept) await (kept.leave ? kept.leave() : kept.clear()); } catch (e) {}
       location.reload();
     };
     const dis = document.getElementById("acDisable");
@@ -3823,7 +3879,7 @@
   const AC_TAB_KEY = "javis.account.tab";
   const SEC_EVENT_GROUP = {
     login_ok: "login", login_new_network: "login", login_fail: "login", login_2fa_fail: "login",
-    login_recovery_code: "login", login_locked: "login", logout: "login", sessions_revoked: "login",
+    login_recovery_code: "login", login_locked: "login", login_rush: "login", logout: "login", sessions_revoked: "login",
     setup: "change", username_changed: "change", password_changed: "change", "2fa_enabled": "change",
     "2fa_disabled": "change", "2fa_recovery_regenerated": "change", token_created: "change", token_revoked: "change",
     login_disabled: "change", env_account_created: "change", env_account_reset: "change", env_2fa_reset: "change",
@@ -4265,328 +4321,8 @@
 
   // The Settings page (its cards and tabs) lives in console-settings.js (lazy group "settings", 2026-12-13).
 
-  // ---- Trang CHIA SẺ: mọi link công khai đang sống, và nút thu hồi từng cái ----
-  // Vì sao trang này bắt buộc phải có: link chia sẻ không hết hạn và không mật khẩu, ai cầm
-  // cũng xem được. Chỉ tạo được mà không có chỗ nhìn lại toàn bộ thì người dùng sẽ quên mình
-  // đã mở những gì, và một link lỡ gửi nhầm sẽ sống mãi. Chủ dự án nói đúng chỗ đó ngày 18/09.
-  // 2026-11-06 rebuild (owner: "đổi được đường dẫn", "bộ đếm thống kê view", "buton làm thành icon như phong cách trang
-  // nhiệm vụ", "nhớ có cả phân trang", "tự phản biện và tạo lại 1 trang quản lý link hữu dụng hơn"). What the page is
-  // for, in order: see which links are live and who reads them, find one fast, then copy, edit or kill it.
-  // - One low summary row: links, total views, views in the last 7 days.
-  // - Filter chips (all / files / conversations / never viewed) and a sort (newest, most viewed, recently viewed):
-  //   "never viewed" plus "oldest" is how a forgotten link gets found and revoked.
-  // - Row actions are icons like the Tasks page (open, copy, edit, revoke); revoke asks first, it cannot be undone.
-  // - Edit is one dialog for the name AND the custom address (/s/<slug>); the random token keeps working.
-  // Links per page, and the list size from which the search box shows.
-  const SHARE_PER_PAGE = 20;
-  // Ô tìm hiện từ link thứ HAI (chủ repo 20/09: "có thêm tìm kiếm và phân trang nữa nhé").
-  const SHARE_SEARCH_MIN = 1;
+  // The Sharing page is drawn by share-page.js (lazy group "share", 2026-12-21).
 
-  async function renderSharePage(el) {
-    const gen = _renderGen;
-    const state = { query: "", filter: "all", sort: "new", page: 0 };
-    try {
-      const saved = JSON.parse(localStorage.getItem("javis.share.view") || "{}");
-      if (["all", "file", "chat", "unseen"].indexOf(saved.filter) >= 0) state.filter = saved.filter;
-      if (["new", "views", "recent"].indexOf(saved.sort) >= 0) state.sort = saved.sort;
-    } catch (e) {}
-    el.innerHTML = `<div class="pg-loading pg-page">${esc(t("common.loading"))}</div>`;
-    let links = [];
-    try {
-      const r = await fetch("/share/list");
-      const d = await r.json();
-      links = (d && d.items) || [];
-    } catch (e) {
-      el.innerHTML = `<div class="settings-page"><div class="settings-card compact"><p>${esc(t("app.err_net"))}</p></div></div>`;
-      return;
-    }
-    if (gen !== _renderGen) return;
-    const stats = (m) => m.stats || { views: 0, visitors: 0, last: 0, week: 0, days: [] };
-    const num = (n) => Number(n || 0).toLocaleString();
-    draw();
-
-    function remember() {
-      try { localStorage.setItem("javis.share.view", JSON.stringify({ filter: state.filter, sort: state.sort })); } catch (e) {}
-    }
-    // Strip marks so "ghi chu" finds "ghi-chú". Declared here, not borrowed: tests run this function on its own.
-    function plain(x) {
-      return String(x || "").normalize("NFD").replace(/[̀-ͯ]/g, "")
-        .replace(/[đĐ]/g, "d").toLowerCase();
-    }
-    // Search by link name, path or custom address; several words must ALL match, to narrow down step by step.
-    function visible() {
-      const words = plain(state.query).trim().split(/\s+/).filter(Boolean);
-      let out = links.filter((m) => {
-        if (state.filter === "file" && m.loai === "hoi_thoai") return false;
-        if (state.filter === "chat" && m.loai !== "hoi_thoai") return false;
-        if (state.filter === "unseen" && stats(m).views > 0) return false;
-        if (!words.length) return true;
-        const hay = plain((m.ten || "") + " " + (m.path || "") + " " + (m.slug || ""));
-        return words.every((w) => hay.indexOf(w) >= 0);
-      });
-      const by = {
-        new: (a, b) => (b.tao_luc || 0) - (a.tao_luc || 0),
-        views: (a, b) => stats(b).views - stats(a).views || (b.tao_luc || 0) - (a.tao_luc || 0),
-        recent: (a, b) => (stats(b).last || 0) - (stats(a).last || 0) || (b.tao_luc || 0) - (a.tao_luc || 0),
-      }[state.sort];
-      return out.slice().sort(by);
-    }
-
-    function draw() {
-      if (!links.length) {
-        el.innerHTML = `<div class="settings-page"><div class="settings-card compact">
-          <p>${esc(t("share.empty"))}</p></div></div>`;
-        return;
-      }
-      const JI = window.JavisInfo;
-      const infoBtn = () => (JI ? JI.btn(t("info.more")) : "");
-      const infoBody = (h) => (JI ? JI.body(h) : '<div class="info-body">' + h + "</div>");
-      const total = links.reduce((s, m) => s + stats(m).views, 0);
-      const week = links.reduce((s, m) => s + stats(m).week, 0);
-      const showSearch = links.length > SHARE_SEARCH_MIN;
-      const chip = (v, key) => `<button type="button" class="share-chip${state.filter === v ? " on" : ""}" data-share-filter="${v}" aria-pressed="${state.filter === v}">${esc(t(key))}</button>`;
-      const opt = (v, key) => `<option value="${v}"${state.sort === v ? " selected" : ""}>${esc(t(key))}</option>`;
-      el.innerHTML = `<div class="settings-page"><div class="settings-card share-card">
-        <div class="share-sum">
-          <span class="share-stat"><b class="share-total">${links.length}</b> ${esc(t("share.live_links"))}</span>
-          <span class="share-stat">${ic("eye")}<b>${num(total)}</b> ${esc(t("share.views"))}</span>
-          <span class="share-stat">${ic("trending-up")}<b>${num(week)}</b> ${esc(t("share.in_7_days"))}</span>
-          ${infoBtn()}
-        </div>
-        ${infoBody(esc(t("share.warn")) + "<br><br>" + esc(t("share.stats_info")))}
-        ${showSearch ? `<input id="shareSearch" class="share-search" type="search" spellcheck="false"
-          autocomplete="off" placeholder="${esc(t("share.search_ph"))}" value="${esc(state.query)}">` : ""}
-        <div class="share-tools">
-          <div class="share-chips" role="group">${chip("all", "share.f_all")}${chip("file", "share.f_file")}${chip("chat", "share.f_chat")}${chip("unseen", "share.f_unseen")}</div>
-          <label class="share-sort">${ic("arrow-up-down")}<select id="shareSort" aria-label="${esc(t("share.sort"))}">${opt("new", "share.s_new")}${opt("views", "share.s_views")}${opt("recent", "share.s_recent")}</select></label>
-        </div>
-        <div class="share-count" id="shareCount"></div>
-        <div class="share-list" id="shareList"></div>
-      </div></div>`;
-      drawList();
-      const box = el.querySelector("#shareSearch");
-      // Typing redraws ONLY the list, never this card, so the box keeps focus and the caret stays put.
-      if (box) box.oninput = () => { state.query = box.value; state.page = 0; drawList(); };
-      el.querySelectorAll("[data-share-filter]").forEach((b) => {
-        b.onclick = () => { state.filter = b.dataset.shareFilter; state.page = 0; remember(); draw(); };
-      });
-      const sel = el.querySelector("#shareSort");
-      if (sel) sel.onchange = () => { state.sort = sel.value; state.page = 0; remember(); drawList(); };
-    }
-
-    // Filter, sort, then page with the shared pager (window.JavisPager, same as Skills and the log panel).
-    function drawList() {
-      const box = el.querySelector("#shareList");
-      if (!box) return;
-      const rows = visible();
-      const count = el.querySelector("#shareCount");
-      if (count) count.textContent = (state.query.trim() || state.filter !== "all")
-        ? t("share.count", { so: rows.length, tong: links.length }) : "";
-      const empty = `<div class="share-empty">${esc(t("share.no_match"))}</div>`;
-      const P = (typeof window !== "undefined" && window.JavisPager) || null;
-      if (P) {
-        P(box, rows, SHARE_PER_PAGE, (page) => page.map(row).join(""), empty,
-          { page: state.page, onPage: (p) => { state.page = p; } });
-      } else {
-        box.innerHTML = rows.length ? rows.map(row).join("") : empty;
-      }
-      // ONE handler on the list box, not one per button: the pager redraws the rows when the page turns, and buttons
-      // wired one by one were dead from page 2 on (bug until 2026-11-06).
-      box.onclick = (e) => {
-        const b = e && e.target && e.target.closest
-          ? e.target.closest("[data-share-revoke],[data-share-copy],[data-share-qr],[data-share-edit]") : null;
-        if (!b || b.disabled) return undefined;
-        if (b.dataset.shareRevoke) return revoke(b);
-        if (b.dataset.shareCopy) return copy(b);
-        if (b.dataset.shareQr) return qr(b.dataset.shareQr);
-        return edit(b.dataset.shareEdit);
-      };
-    }
-
-    function ago(sec) {
-      const s = Math.max(0, Date.now() / 1000 - sec);
-      if (s < 60) return t("share.ago_now");
-      if (s < 3600) return t("share.ago_min", { n: Math.floor(s / 60) });
-      if (s < 86400) return t("share.ago_hour", { n: Math.floor(s / 3600) });
-      if (s < 30 * 86400) return t("share.ago_day", { n: Math.floor(s / 86400) });
-      return when(sec);
-    }
-    function when(sec) {
-      try { return new Date(sec * 1000).toLocaleDateString(); } catch (e) { return ""; }
-    }
-    // 14 bars, oldest first; a bar's height is its share of the busiest day. Only drawn once the link has views.
-    function spark(days) {
-      const top = Math.max.apply(null, (days || []).concat([0]));
-      if (!top) return "";
-      return `<span class="share-spark" title="${esc(t("share.chart"))}" aria-hidden="true">${days.map((n) =>
-        `<i style="height:${n ? Math.max(12, Math.round((n / top) * 100)) : 4}%"${n ? "" : ' class="z"'}></i>`).join("")}</span>`;
-    }
-
-    function row(m) {
-      const url = location.origin + m.url;
-      const name = m.ten || String(m.path || "").split("/").pop() || m.path;
-      const st = stats(m);
-      const chat = m.loai === "hoi_thoai";
-      const where = chat ? ic("messages-square") + " " + esc(t("share.chat_label")) : esc(m.path || "");
-      const seen = st.views
-        ? `<span class="share-views">${ic("eye")}<b>${num(st.views)}</b></span>`
-          + `<span>${esc(t("share.visitors", { n: num(st.visitors) }))}</span>`
-          + `<span>${esc(t("share.week", { n: num(st.week) }))}</span>`
-          + (st.last ? `<span>${esc(t("share.last_seen", { t: ago(st.last) }))}</span>` : "")
-        : `<span class="share-views none">${ic("eye-off")}${esc(t("share.never"))}</span>`;
-      const b = (attr, val, icon, key, cls) => `<button type="button" class="share-ib${cls ? " " + cls : ""}" ${attr}="${esc(val)}" aria-label="${esc(t(key) + ": " + name)}" title="${esc(t(key))}">${ic(icon)}</button>`;
-      return `<div class="share-row" data-token="${esc(m.token)}">
-        <div class="share-info">
-          <div class="share-name">${esc(name)}</div>
-          <div class="share-path">${where}${m.tao_luc ? " · " + esc(when(m.tao_luc)) : ""}</div>
-          <a class="share-url" href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a>
-          <div class="share-meta">${seen}${spark(st.days)}</div>
-        </div>
-        <div class="share-acts">
-          <a class="share-ib" href="${esc(url)}" target="_blank" rel="noopener" aria-label="${esc(t("share.a_open") + ": " + name)}" title="${esc(t("share.a_open"))}">${ic("external-link")}</a>
-          ${b("data-share-copy", url, "copy", "share.a_copy")}
-          ${b("data-share-qr", m.token, "qr-code", "share.a_qr")}
-          ${b("data-share-edit", m.token, "pencil", "share.a_edit")}
-          ${b("data-share-revoke", m.token, "trash-2", "share.a_revoke", "bad")}
-        </div>
-      </div>`;
-    }
-
-    function copy(b) {
-      const url = b.dataset.shareCopy;
-      const done = () => {
-        b.innerHTML = ic("check");
-        b.classList.add("ok");
-        b.title = t("common.copied");
-        setTimeout(() => { b.innerHTML = ic("copy"); b.classList.remove("ok"); b.title = t("share.a_copy"); }, 1400);
-      };
-      writeClipboard(url, done);
-    }
-    // The QR dialog's labelled Copy button: same clipboard path, its own "copied" feedback.
-    function copyText(url, b) {
-      writeClipboard(url, () => {
-        const was = b.innerHTML;
-        b.innerHTML = ic("check") + " " + esc(t("common.copied"));
-        setTimeout(() => { b.innerHTML = was; }, 1400);
-      });
-    }
-    function writeClipboard(url, done) {
-      // execCommand fallback: navigator.clipboard does not exist over plain HTTP on a LAN.
-      if (navigator.clipboard && window.isSecureContext) {
-        navigator.clipboard.writeText(url).then(done).catch(() => {});
-      } else {
-        const o = document.createElement("textarea");
-        o.value = url; document.body.appendChild(o); o.select();
-        try { document.execCommand("copy"); done(); } catch (e) {}
-        o.remove();
-      }
-    }
-
-    // QR of the link's current address (owner, 2026-11-06): drawn by the server (/share/qr, segno), shown big enough to
-    // scan off a screen, with a PNG download for print. Same dialog shell as Edit.
-    function qr(token) {
-      const m = links.find((x) => x.token === token);
-      if (!m) return;
-      const url = location.origin + m.url;
-      const src = (fmt, dl) => "/share/qr?token=" + encodeURIComponent(token) + "&origin=" + encodeURIComponent(location.origin)
-        + "&fmt=" + fmt + (dl ? "&dl=1" : "");
-      const dlg = document.createElement("div");
-      dlg.className = "share-dlg-wrap";
-      dlg.innerHTML = `<div class="share-dlg-scrim" data-dlg="close"></div>
-        <div class="share-dlg share-qr-dlg" role="dialog" aria-modal="true" aria-label="${esc(t("share.qr_title"))}">
-          <div class="share-dlg-h"><b>${esc(m.ten || t("share.qr_title"))}</b>
-            <button type="button" class="share-ib" data-dlg="close" aria-label="${esc(t("common.cancel"))}">${ic("x")}</button></div>
-          <img class="share-qr-img" src="${esc(src("svg"))}" alt="${esc(t("share.qr_title") + ": " + url)}" width="240" height="240">
-          <div class="share-qr-url">${esc(url)}</div>
-          <div class="share-dlg-acts">
-            <button type="button" class="gcard-btn ghost" data-dlg="copy">${ic("copy")} ${esc(t("share.a_copy"))}</button>
-            <a class="gcard-btn" data-dlg="png" href="${esc(src("png", true))}" download>${ic("download")} ${esc(t("share.qr_png"))}</a>
-          </div>
-        </div>`;
-      document.body.appendChild(dlg);
-      const close = () => { document.removeEventListener("keydown", onKey); dlg.remove(); };
-      const onKey = (e) => { if (e.key === "Escape") close(); };
-      document.addEventListener("keydown", onKey);
-      dlg.querySelectorAll('[data-dlg="close"]').forEach((x) => { x.onclick = close; });
-      const cp = dlg.querySelector('[data-dlg="copy"]');
-      if (cp) cp.onclick = () => copyText(url, cp);
-    }
-
-    // One dialog for the name and the custom address. Phone: a sheet from the bottom (CSS), like the Tasks page.
-    function edit(token) {
-      const m = links.find((x) => x.token === token);
-      if (!m) return;
-      const dlg = document.createElement("div");
-      dlg.className = "share-dlg-wrap";
-      dlg.innerHTML = `<div class="share-dlg-scrim" data-dlg="close"></div>
-        <div class="share-dlg" role="dialog" aria-modal="true" aria-label="${esc(t("share.edit_title"))}">
-          <div class="share-dlg-h"><b>${esc(t("share.edit_title"))}</b>
-            <button type="button" class="share-ib" data-dlg="close" aria-label="${esc(t("common.cancel"))}">${ic("x")}</button></div>
-          <label class="share-fld"><span>${esc(t("share.f_name"))}</span>
-            <input type="text" data-dlg-name="1" maxlength="120" value="${esc(m.ten || "")}" placeholder="${esc(t("share.f_name_ph"))}"></label>
-          <label class="share-fld"><span>${esc(t("share.f_slug"))}</span>
-            <span class="share-slug"><span class="share-slug-pre">/s/</span>
-            <input type="text" data-dlg-slug="1" maxlength="64" spellcheck="false" autocapitalize="off" autocomplete="off" value="${esc(m.slug || "")}" placeholder="${esc(t("share.f_slug_ph"))}"></span></label>
-          <div class="share-dlg-note">${esc(t("share.slug_note"))}</div>
-          <div class="share-dlg-note">${esc(t("share.token_url"))}: <span class="share-tok">${esc(location.origin + (m.token_url || "/s/" + m.token))}</span></div>
-          <div class="share-dlg-err" data-dlg-err="1" role="alert"></div>
-          <div class="share-dlg-acts">
-            <button type="button" class="gcard-btn ghost" data-dlg="close">${esc(t("common.cancel"))}</button>
-            <button type="button" class="gcard-btn" data-dlg="save">${esc(t("common.save"))}</button>
-          </div>
-        </div>`;
-      document.body.appendChild(dlg);
-      const nameIn = dlg.querySelector("[data-dlg-name]");
-      const slugIn = dlg.querySelector("[data-dlg-slug]");
-      const err = dlg.querySelector("[data-dlg-err]");
-      const close = () => { document.removeEventListener("keydown", onKey); dlg.remove(); };
-      const onKey = (e) => {
-        if (e.key === "Escape") close();
-        else if (e.key === "Enter" && e.target && e.target.tagName === "INPUT") save();
-      };
-      document.addEventListener("keydown", onKey);
-      dlg.querySelectorAll('[data-dlg="close"]').forEach((x) => { x.onclick = close; });
-      const saveBtn = dlg.querySelector('[data-dlg="save"]');
-      if (saveBtn) saveBtn.onclick = () => save();
-      if (nameIn && nameIn.focus) nameIn.focus();
-      async function save() {
-        if (saveBtn) saveBtn.disabled = true;
-        try {
-          const r = await (await fetch("/share/rename", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ token, nhan: nameIn ? nameIn.value : m.ten, slug: slugIn ? slugIn.value : m.slug }),
-          })).json();
-          if (r && r.ok) {
-            m.ten = r.ten; m.slug = r.slug || ""; if (r.url) m.url = r.url;
-            close();
-            drawList();
-            return;
-          }
-          if (err) err.textContent = (r && r.error) || t("share.rename_fail");
-        } catch (e) {
-          if (err) err.textContent = t("share.rename_fail");
-        }
-        if (saveBtn) saveBtn.disabled = false;
-      }
-    }
-
-    async function revoke(b) {
-      const token = b.dataset.shareRevoke;
-      const m = links.find((x) => x.token === token);
-      if (!window.confirm(t("share.revoke_ask", { ten: (m && m.ten) || token }))) return;
-      b.disabled = true;
-      try {
-        await fetch("/share/revoke", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
-        });
-        links = links.filter((x) => x.token !== token);
-        // Redraw the WHOLE card: the totals drop and the search box may fall under its threshold. The query lives in
-        // `state`, so it survives, and so does the page number (the pager clamps it when the last page empties).
-        draw();
-      } catch (e) { b.disabled = false; }
-    }
-  }
 
   // The Mascot page and the Settings page itself live in console-settings.js (lazy group "settings", 2026-12-13).
 
@@ -5155,6 +4891,7 @@
       set openGroup(label) { const g = railGroupByLabel(label); if (g && this.opened !== g.id) this.setOpen(g.id); },
       collapsed: (() => { try { return localStorage.getItem("javis_rail_collapsed") === "1"; } catch (e) { return false; } })(),
       collapseIcon: COLLAPSE_ICON,
+      lockIcon: ic("lock"),   // the lock at the right edge of a locked item (2026-12-21)
       // Alpine không biết từ điển i18n đổi (nó là object thuần), nên phải có một biến
       // ĐẾM phản ứng để đá vào getter. Thiếu nó thì đổi ngôn ngữ xong rail vẫn chữ cũ
       // cho tới khi F5 - một kiểu hỏng nhìn như "lưu không ăn".
