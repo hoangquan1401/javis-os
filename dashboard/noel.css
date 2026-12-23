@@ -1,0 +1,76 @@
+/* Christmas skin (noel.js sets data-noel on <html>). Remove: delete noel.* / noel-*.webp and the two tags in index.html.
+   Pictures are backgrounds of the page or pointer-events:none layers, so nothing blocks a click or covers text. */
+:root[data-noel] {
+  --noel-cap: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='360' height='26' viewBox='0 0 360 26'%3E%3Cpath d='M0 0H360V9C350 9 349 15 340 14S329 8 320 10 311 21 304 20 296 10 284 10 270 16 260 14 250 8 240 10 232 24 224 23 216 11 204 10 190 15 180 13 168 8 158 10 148 18 140 17 130 9 118 9 106 22 98 21 90 11 78 10 62 15 52 14 42 8 32 9 22 17 14 16 8 9 0 9Z' fill='%23bfe0f2'/%3E%3Cpath d='M0 0H360V6C350 6 349 11 340 10S329 5 320 7 311 16 304 15 296 7 284 7 270 12 260 10 250 5 240 7 232 19 224 18 216 8 204 7 190 11 180 9 168 5 158 7 148 14 140 13 130 6 118 6 106 17 98 16 90 8 78 7 62 11 52 10 42 5 32 6 22 13 14 12 8 6 0 6Z' fill='%23fff'/%3E%3C/svg%3E");
+  --noel-snow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 160' preserveAspectRatio='none'%3E%3Cpath d='M0 70Q180 10 420 62T860 50 1200 74V160H0Z' fill='%23fff' fill-opacity='.65'/%3E%3Cpath d='M0 112Q260 58 560 104T1200 92V160H0Z' fill='%23fff'/%3E%3C/svg%3E");
+}
+:root[data-noel][data-theme="light"] {
+  --bg: #fdeaea; --bg2: #fffafa; --bg3: #fdf0f0; --border: #f0cfd1;
+  --accent: #d43c48; --accent-solid: #b92735; --accent-ink: #a81f2e;
+  --accent-wash: rgba(212, 60, 72, .08); --accent-wash-2: rgba(212, 60, 72, .15); --accent-line: rgba(212, 60, 72, .34);
+  --accent-ring: 0 0 0 3px rgba(212, 60, 72, .13);
+  --surface-1: rgba(190, 50, 62, .04); --surface-2: rgba(190, 50, 62, .07); --surface-3: rgba(190, 50, 62, .11);
+  --hairline: rgba(150, 40, 52, .14); --rail-bg: #fbd9da; --scene-glow: #fff;
+  --text2: #57454b; --text3: #705a61;
+  --noel-top: linear-gradient(100deg, #fbd3d4, #f6a9ad 60%, #ef8f95);
+  --noel-page: linear-gradient(165deg, #fff3f2, #fde1e2 48%, #f9c9cc);
+}
+:root[data-noel]:not([data-theme="light"]) {
+  --bg: #1b0d13; --bg2: #26131b; --bg3: #331b24; --border: #55303b;
+  --accent: #ff6b72; --accent-solid: #ff7a80; --accent-ink: #ffb0b3;
+  --accent-wash: rgba(255, 107, 114, .08); --accent-wash-2: rgba(255, 107, 114, .15); --accent-line: rgba(255, 107, 114, .34);
+  --rail-bg: #26121a; --panel-solid: #26131b; --scene-glow: #4a2230;
+  --noel-top: linear-gradient(100deg, #34151e, #5a1f2c);
+  --noel-page: linear-gradient(165deg, #1b0d13, #2a121b 55%, #42192a);
+}
+:root[data-noel] .hud-top { background: var(--noel-top); border-bottom-color: transparent; }
+/* Snow lying along the header's lower edge; the cap is under the header's own popups. */
+:root[data-noel] .hud-top::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 14px;
+  pointer-events: none; background: var(--noel-cap) 0 0 / auto 14px repeat-x; }
+/* Working pages and open chats run under text and tables: snow at the foot only. The pictures stay in the empty chat and the side list. */
+:root[data-noel] .cview { background: var(--noel-snow) 0 100% / 100% 80px no-repeat, var(--noel-page); }
+:root[data-noel] body.on-chat .cview { background: var(--noel-snow) 0 100% / 100% 60px no-repeat, var(--noel-page); }
+/* Dark theme: moonlit snow here, light text (model, effort) runs over it. */
+:root[data-noel]:not([data-theme="light"]) .cview { --noel-snow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 160' preserveAspectRatio='none'%3E%3Cpath d='M0 70Q180 10 420 62T860 50 1200 74V160H0Z' fill='%23fff' fill-opacity='.08'/%3E%3Cpath d='M0 112Q260 58 560 104T1200 92V160H0Z' fill='%23fff' fill-opacity='.1'/%3E%3C/svg%3E"); }
+:root[data-noel] .chatpage-side { background: url(/static/noel-tree.webp?v=1) 50% calc(100% - 6px) / 88px auto no-repeat, var(--surface-1); }
+:root[data-noel] .cside-pane.on { padding-bottom: 122px; box-sizing: border-box; }
+/* New-chat screen: the full picture. */
+:root[data-noel] .chat-hello::after { height: 44%; -webkit-mask-image: none; mask-image: none; background:
+    url(/static/noel-tree.webp?v=1) left 2% bottom 10px / auto 50% no-repeat,
+    url(/static/noel-sack.webp?v=1) right 2% bottom 6px / auto 38% no-repeat,
+    url(/static/noel-snowman.webp?v=1) right calc(2% + 150px) bottom 12px / auto 25% no-repeat,
+    var(--noel-snow) 0 100% / 100% 26% no-repeat; }
+:root[data-noel] .chat-hello::before, :root[data-noel][data-theme="light"] .chat-hello::before { display: block; inset: 0 0 auto; height: 230px;
+  -webkit-mask-image: none; mask-image: none; background:
+    url(/static/noel-pine.webp?v=1) left 210px top -22px / 110px auto no-repeat,
+    url(/static/noel-pine.webp?v=1) right 1% top -14px / 140px auto no-repeat; }
+:root[data-noel]:not([data-theme="light"]) .chat-hello::after { filter: brightness(.88); }
+/* The conversation name sits where the left branch hangs: lift it above, on its own plate. */
+:root[data-noel] .chatpage-main:has(> .chatpage-slot > #chatArea:empty) > .chatpage-bar { position: relative; z-index: 2; }
+:root[data-noel] .chatpage-main:has(> .chatpage-slot > #chatArea:empty) .cp-conv { background: var(--bg2); box-shadow: 0 0 0 1px var(--hairline); }
+/* Santa hat on the menu logo */
+:root[data-noel] .rail-brand { position: relative; }
+:root[data-noel] .brand-mark { position: relative; }
+:root[data-noel] .brand-mark::after { content: ""; position: absolute; left: -7px; top: -9px; width: 25px; height: 20px; pointer-events: none;
+  transform: rotate(-16deg); background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 50 40'%3E%3Cpath d='M8 30C10 12 22 2 34 5 42 7 45 15 45 22 40 15 36 15 37 30Z' fill='%23d92b3a'/%3E%3Crect x='3' y='27' width='38' height='10' rx='5' fill='%23fff' stroke='%23e3cfd2'/%3E%3Ccircle cx='45' cy='24' r='5' fill='%23fff' stroke='%23e3cfd2'/%3E%3C/svg%3E") 0 0 / contain no-repeat; }
+#noelToggleFoot { display: none; }
+.noel-btn::before { content: ""; width: 20px; height: 20px; background: url(/static/noel-tree.webp?v=1) center / contain no-repeat; }
+.noel-btn[aria-pressed="false"] { opacity: .45; filter: grayscale(1); }
+/* Falling snow: transforms only, so it stays on the compositor. */
+.noel-fall { position: fixed; inset: 52px 0 0; z-index: 44; overflow: hidden; pointer-events: none; contain: strict; }
+.noel-fall i { position: absolute; top: -12px; border-radius: 50%; background: #fff; box-shadow: 0 0 3px rgba(170, 90, 110, .35);
+  animation: noelFall linear infinite; will-change: transform; }
+@keyframes noelFall { to { transform: translate3d(var(--dx), 105vh, 0); } }
+@media (prefers-reduced-motion: reduce) { .noel-fall { display: none; } }
+@media print { .noel-fall { display: none; } }
+@media (max-width: 860px) {
+  :root[data-noel] .hud-top::after { height: 11px; background-size: auto 11px; }
+  :root[data-noel] .cview { background: var(--noel-snow) 0 100% / 100% 50px no-repeat, var(--noel-page); }
+  :root[data-noel] .chat-hello::after { height: 32%; background-position: left 2% bottom 8px, right 2% bottom 6px, 50% 12px, 0 100%; background-size: auto 50%, auto 36%, 0 0, 100% 28%; }
+  :root[data-noel] .chat-hello::before, :root[data-noel][data-theme="light"] .chat-hello::before { height: 130px; background-size: 0 0, 76px auto; } /* no left branch: the list button is there */
+  .hud-top #noelToggle { display: none; }
+  .rail-foot #noelToggleFoot { display: inline-flex; order: 2; margin-left: auto; align-items: center; justify-content: center;
+    width: 32px; height: 28px; padding: 0; border-radius: 8px; flex: 0 0 auto; }
+  .rail-foot #noelToggleFoot ~ #soundToggle { margin-left: 0; }
+  .noel-fall i:nth-child(2n) { display: none; }
+}

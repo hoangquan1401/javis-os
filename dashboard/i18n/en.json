@@ -469,6 +469,8 @@
   "top.install_label": "Open as app",
   "top.theme_dark": "Dark theme is on - click to switch to light",
   "top.theme_light": "Light theme is on - click to switch to dark",
+  "top.noel_on": "Christmas look is on - click to turn it off",
+  "top.noel_off": "Christmas look is off - click to turn it on",
   "top.sound_on": "Sound effects are on - click to turn them off",
   "top.sound_off": "Sound effects are off - click to turn them on",
   "top.studio_title": "Studio - Agents, Skills, Workflows",
