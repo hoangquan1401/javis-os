@@ -1,4 +1,3 @@
-// Load the panel and the task model only when the owner opens the HUD.
 (async function () {
   "use strict";
   const account = window.JavisAccount;
@@ -15,7 +14,7 @@
   button.setAttribute("aria-haspopup", "dialog");
   button.setAttribute("aria-keyshortcuts", "Alt+H");
   bell.before(button);
-  let panel, loading;
+  let panel;
   function resize() {
     button.style.display = desktop.matches ? "" : "none";
     if (!desktop.matches) panel?.close();
@@ -23,10 +22,9 @@
   resize();
   desktop.addEventListener("change", resize);
   async function toggle() {
-    if (loading || !desktop.matches || account.member()) return;
+    if (button.disabled || !desktop.matches || account.member()) return;
     if (panel?.isOpen()) return panel.close();
     if (document.querySelector("dialog[open]")) return;
-    loading = true;
     button.disabled = true;
     try {
       if (!panel) {
@@ -40,7 +38,6 @@
       console.warn("Mission Control unavailable", err.name);
     } finally {
       button.disabled = false;
-      loading = false;
     }
   }
   button.addEventListener("click", toggle);
