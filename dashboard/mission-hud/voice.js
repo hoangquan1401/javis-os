@@ -12,8 +12,8 @@ export function voiceControls(el, state, isCurrent, warn, mood) {
     el.voice.textContent = el.speaker.selectedOptions[0].text + " ▾";
     el.rateValue.textContent = (el.rate.value / 100).toFixed(2).replace(".", ",") + "×";
     el.sound.setAttribute("aria-pressed", String(state.soundOn));
-    el.sound.textContent = state.soundOn ? "Âm bật" : "Im lặng";
-    el.mic.textContent = recognition ? "Dừng mic" : "Bấm để nói";
+    el.sound.textContent = state.soundOn ? window.t("missionHud.sound") : window.t("missionHud.mute");
+    el.mic.textContent = recognition ? window.t("missionHud.stop") : window.t("missionHud.mic");
     el.mic.setAttribute("aria-pressed", String(!!recognition));
     el.mic.classList.toggle("is-listening", !!recognition);
     el.command.readOnly = !!recognition;
@@ -28,7 +28,7 @@ export function voiceControls(el, state, isCurrent, warn, mood) {
       audio = null;
     }
     state.speaking = false;
-    el.preview.textContent = "Nghe thử";
+    el.preview.textContent = window.t("missionHud.sample");
   }
   function cancelMic() {
     const previous = recognition;
@@ -50,18 +50,18 @@ export function voiceControls(el, state, isCurrent, warn, mood) {
     const spoken = text.replace(/<!--[\s\S]*?(?:-->|$)|```[\s\S]*?(?:```|$)|https?:\/\/\S+/g, "")
       .replace(/[*#_`]/g, "").trim().slice(0, 320);
     if (!spoken) return;
-    if (sample) el.preview.textContent = "Dừng nghe thử";
+    if (sample) el.preview.textContent = window.t("missionHud.stopSample");
     const fail = () => {
       if (ticket !== epoch) return;
       stop();
-      warn("Không phát được giọng đã chọn. Hãy thử lại hoặc xem câu trả lời trên màn hình.");
+      warn(window.t("missionHud.playError"));
     };
     try {
       const options = await request("/voice/options?brains=0", { signal: AbortSignal.timeout(10000) });
       if (ticket !== epoch || !isCurrent()) return;
       if (options.tts?.provider !== "edge") {
         stop();
-        warn("Javis OS đang dùng dịch vụ đọc khác. Chọn Edge trong Cài đặt để nghe Hoài My hoặc Nam Minh.");
+        warn(window.t("missionHud.provider"));
         return;
       }
       const speed = Number(el.rate.value) - 100;
@@ -78,7 +78,7 @@ export function voiceControls(el, state, isCurrent, warn, mood) {
     if (recognition) { recognition.stop(); return; }
     if (!isCurrent() || state.standby || el.confirm.open) return;
     const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Rec) return warn("Trình duyệt chưa hỗ trợ mic tiếng Việt. Anh có thể gõ lệnh.");
+    if (!Rec) return warn(window.t("missionHud.micSupport"));
     stop();
     try {
       const mic = recognition = new Rec();
@@ -92,7 +92,7 @@ export function voiceControls(el, state, isCurrent, warn, mood) {
         if (result?.isFinal) el.command.value = (before + " " + result[0].transcript).trim().slice(0, 2000);
       };
       mic.onerror = () => {
-        if (mic === recognition) warn("Chưa nghe được lệnh. Kiểm tra quyền mic hoặc gõ trực tiếp.");
+        if (mic === recognition) warn(window.t("missionHud.micError"));
       };
       mic.onend = () => {
         if (mic !== recognition) return;
@@ -105,13 +105,13 @@ export function voiceControls(el, state, isCurrent, warn, mood) {
     } catch (_) {
       recognition = null;
       sync();
-      warn("Không mở được mic.");
+      warn(window.t("missionHud.micDenied"));
     }
   }
   function settings(open) {
     el.settings.hidden = !open;
     el.voice.setAttribute("aria-expanded", String(open));
-    if (!open && el.preview.textContent !== "Nghe thử") stop();
+    if (!open && el.preview.textContent !== window.t("missionHud.sample")) stop();
   }
   function toggleSound(on) {
     state.soundOn = on;
@@ -130,7 +130,7 @@ export function voiceControls(el, state, isCurrent, warn, mood) {
     catch (_) { /* Session preferences still work. */ }
   };
   el.preview.onclick = () => {
-    if (el.preview.textContent !== "Nghe thử") stop();
+    if (el.preview.textContent !== window.t("missionHud.sample")) stop();
     else say("Em đây. Anh muốn xem việc nào trước ạ?", true);
   };
   el.sound.onclick = () => toggleSound(!state.soundOn);

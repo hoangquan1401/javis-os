@@ -73,10 +73,10 @@ export function combine(brain, data, counts, model) {
   done.sort((a,b) => b.at - a.at);
   const missing = [];
   if (!data.kanban?.operations) missing.push("Kanban");
-  if (!Array.isArray(data.mine?.tasks)) missing.push("Việc của tôi");
-  if (!Array.isArray(pending)) missing.push("lịch");
-  if (!Array.isArray(data.background?.items)) missing.push("việc nền");
-  if (!Array.isArray(data.runs?.runs)) missing.push("quy trình");
-  if (Object.values(counts).some(v => v == null)) missing.push("hệ thống");
+  if (!Array.isArray(data.mine?.tasks)) missing.push("missionHud.myTasks");
+  if (!Array.isArray(pending)) missing.push("missionHud.schedule");
+  if (!Array.isArray(data.background?.items)) missing.push("missionHud.background");
+  if (!Array.isArray(data.runs?.runs)) missing.push("missionHud.workflows");
+  if (Object.values(counts).some(v => v == null)) missing.push("missionHud.system");
   return { running, mine, decisions, background, done: done.slice(0, 12), missing, counts, orch: ai.orch };
 }

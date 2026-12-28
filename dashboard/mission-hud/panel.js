@@ -4,21 +4,21 @@ import { snapshot, request } from "./data.js?v=1";
 import { voiceControls } from "./voice.js?v=1";
 
 const boards = ["running", "mine", "decisions", "done", "background"];
-const source = { kanban: "Kanban", reminder: "Lịch", loop: "Việc lặp",
-  workflow: "Quy trình", job: "Tiến trình nền", task: "Nhiệm vụ", mine: "Của tôi" };
+const source = { kanban: "Kanban", reminder: window.t("missionHud.schedule"), loop: window.t("missionHud.repeat"),
+  workflow: window.t("missionHud.workflows"), job: window.t("missionHud.process"), task: window.t("missionHud.tasks"), mine: window.t("missionHud.mine") };
 const blank = () => ({ running: [], mine: [], decisions: [], done: [], background: [] });
 const now = () => new Date().toTimeString().slice(0, 8);
-const stamp = seconds => seconds ? new Date(seconds * 1000).toLocaleString("vi-VN",
+const stamp = seconds => seconds ? new Date(seconds * 1000).toLocaleString(window.JavisI18n.locale(),
   { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
 const brain = () => window.JavisSessions.brain();
 
 function describe(row, data) {
-  if (row.src === "mine") return [row.over ? "Quá hạn" : "Hôm nay", row.date, row.time].filter(Boolean).join(" · ");
-  if (row.st === "queue") return data.orch === "off" ? "Đang chờ · Tự vận hành tắt" : "Trong hàng đợi";
-  if (row.st === "calm") return "Tạm dừng";
-  if (row.st === "error") return "Quy trình gặp lỗi";
-  if (row.blockKind === "needs_input") return "Chờ trả lời";
-  if (row.st === "ask") return row.status === "review" ? "Chờ duyệt" : "Cần xem lại";
+  if (row.src === "mine") return [row.over ? window.t("missionHud.late") : window.t("missionHud.today"), row.date, row.time].filter(Boolean).join(" · ");
+  if (row.st === "queue") return data.orch === "off" ? window.t("missionHud.pausedQueue") : window.t("missionHud.queued");
+  if (row.st === "calm") return window.t("missionHud.paused");
+  if (row.st === "error") return window.t("missionHud.failed");
+  if (row.blockKind === "needs_input") return window.t("missionHud.waitReply");
+  if (row.st === "ask") return row.status === "review" ? window.t("missionHud.review") : window.t("missionHud.recheck");
   return [source[row.src], row.st === "run" ? "" : stamp(row.at)].filter(Boolean).join(" · ");
 }
 
@@ -73,18 +73,18 @@ export async function createPanel() {
       state.orbMood = state.standby ? "standby" : el.command.readOnly ? "listening" :
         chat?.busy ? "thinking" : state.data.decisions.length ? "alert" : "online";
     }
-    el.lite.textContent = state.liteMode ? "Hiệu ứng nhẹ" : "Hiệu ứng đầy đủ";
+    el.lite.textContent = state.liteMode ? window.t("missionHud.lite") : window.t("missionHud.full");
     el.lite.setAttribute("aria-pressed", String(state.liteMode));
-    el.orbStatus.textContent = el.command.readOnly ? "Đang nghe" : chat?.busy ? "Đang xử lý" :
-      state.data.counts ? (state.data.counts.agent ? "Sẵn sàng" : "Chưa kết nối trợ lý") : "Đang kết nối";
+    el.orbStatus.textContent = el.command.readOnly ? window.t("missionHud.listening") : chat?.busy ? window.t("missionHud.thinking") :
+      state.data.counts ? (state.data.counts.agent ? window.t("missionHud.ready") : window.t("missionHud.offline")) : window.t("missionHud.connecting");
     el.send.disabled = !state.data.counts?.agent || !!chat?.busy || el.command.readOnly;
   }
   function response() {
-    el.sender.textContent = chat.reply ? "Javis Nhanh" : "Phiên trực";
-    el.route.textContent = chat.busy ? "Đang xử lý" : "Phiên riêng của HUD";
-    el.answer.textContent = chat.reply || (chat.busy ? "Đang chờ phản hồi…" :
-      state.data.counts && !state.data.counts.agent ? "Không tìm thấy Javis Nhanh trong bộ não này. Gửi lệnh đang tắt." :
-      "Chọn một việc để mở chi tiết. Lệnh qua mic chỉ được gửi sau khi anh kiểm tra và xác nhận.");
+    el.sender.textContent = chat.reply ? "Javis Nhanh" : window.t("missionHud.desk");
+    el.route.textContent = chat.busy ? window.t("missionHud.thinking") : window.t("missionHud.session");
+    el.answer.textContent = chat.reply || (chat.busy ? window.t("missionHud.waiting") :
+      state.data.counts && !state.data.counts.agent ? window.t("missionHud.noAgent") :
+      window.t("missionHud.intro"));
     el.answer.scrollTop = 0;
     mood();
   }
@@ -121,7 +121,7 @@ export async function createPanel() {
           const group = document.createElement("div");
           const quick = document.createElement("button");
           quick.className = "jmh-choice-btn";
-          quick.textContent = "Trả lời nhanh";
+          quick.textContent = window.t("missionHud.quick");
           quick.disabled = answering.has(row.id);
           quick.onclick = () => {
             if (!current() || el.confirm.open || answering.has(row.id)) return;
@@ -130,7 +130,7 @@ export async function createPanel() {
             pending = { row, brain: selected };
             el.confirmHeading.textContent = row.title;
             el.jmhConfirmBody.textContent = row.reason;
-            el.notice.textContent = "Xác nhận sẽ đưa việc trở lại hàng đợi. Trợ lý có thể tiếp tục thao tác thật.";
+            el.notice.textContent = window.t("missionHud.queueNotice");
             el.quickAnswer.value = "";
             el.quickAnswer.hidden = false;
             el.quickAnswer.required = true;
@@ -143,7 +143,7 @@ export async function createPanel() {
         }
         return button;
       });
-      if (!nodes.length) nodes.push(textNode("jmh-empty-note", incomplete ? "Dữ liệu chưa đầy đủ" : "Chưa có việc"));
+      if (!nodes.length) nodes.push(textNode("jmh-empty-note", incomplete ? window.t("missionHud.partial") : window.t("missionHud.empty")));
       list.replaceChildren(...nodes);
       list.scrollTop = top;
       if (focused) nodes.find(n => n.dataset.row === focused)?.focus({ preventScroll: true });
@@ -155,8 +155,8 @@ export async function createPanel() {
     el.doneTotal.textContent = count("done");
     const mail = window.JavisInbox?.items();
     el.inbox.textContent = mail ? String(mail.filter(x => !x.read).length) : "?";
-    el.inbox.title = "Hộp thư tài khoản · Tất cả bộ não";
-    el.sync.textContent = incomplete ? "Thiếu dữ liệu · " + data.missing.join(", ") : "Đã cập nhật " + now();
+    el.inbox.title = window.t("missionHud.account");
+    el.sync.textContent = incomplete ? window.t("missionHud.missing") + " · " + data.missing.map(key => key === "Kanban" ? key : window.t(key)).join(", ") : window.t("missionHud.updated") + " " + now();
     response();
   }
   async function refresh(force = false) {
@@ -168,7 +168,7 @@ export async function createPanel() {
     try {
       const result = await snapshot(selected, token.signal, catalog);
       if (!current() || token.signal.aborted || !result) return;
-      if (!catalog && !result.missing.includes("hệ thống")) {
+      if (!catalog && !result.missing.includes("missionHud.system")) {
         catalog = result.counts;
         catalogTime = Date.now();
       }
@@ -176,7 +176,7 @@ export async function createPanel() {
     } catch (_) {
       if (current() && !token.signal.aborted) {
         catalog = null;
-        render({ ...blank(), missing: ["Không kết nối được"], counts: {} });
+        render({ ...blank(), missing: ["missionHud.network"], counts: {} });
       }
     } finally {
       if (!token.signal.aborted && current()) refreshTimer = setTimeout(refresh, 30000);
@@ -196,11 +196,11 @@ export async function createPanel() {
     turn.polling = true;
     try {
       const result = await request("/chat/jobs/" + encodeURIComponent(turn.job), { signal: AbortSignal.timeout(15000) });
-      if (result.status === "done") return finish(turn, result.text || "Không có nội dung trả lời.", !!result.text);
-      if (result.status !== "running") return finish(turn, "Lượt xử lý gặp lỗi. Kiểm tra trước khi gửi lại.");
+      if (result.status === "done") return finish(turn, result.text || window.t("missionHud.emptyReply"), !!result.text);
+      if (result.status !== "running") return finish(turn, window.t("missionHud.turnError"));
       turn.failures = 0;
     } catch (_) {
-      if (++turn.failures >= 3) return finish(turn, "Chưa lấy được kết quả. Lệnh có thể vẫn đang chạy, hãy kiểm tra trước khi gửi lại.");
+      if (++turn.failures >= 3) return finish(turn, window.t("missionHud.readError"));
     } finally { turn.polling = false; }
     if (current() && turn === chat) pollTimer = setTimeout(() => poll(turn), 2200);
   }
@@ -223,7 +223,7 @@ export async function createPanel() {
       turn.job = job.job_id;
       poll(turn);
     } catch (_) {
-      finish(turn, "Chưa xác minh được lệnh đã gửi. Hãy kiểm tra trước khi thử lại.");
+      finish(turn, window.t("missionHud.sendError"));
     }
   }
   el.form.onsubmit = e => {
@@ -234,9 +234,9 @@ export async function createPanel() {
     pending = { message, brain: selected };
     el.quickAnswer.required = false;
     el.quickAnswer.hidden = true;
-    el.confirmHeading.textContent = "Gửi lệnh cho Javis Nhanh?";
+    el.confirmHeading.textContent = window.t("missionHud.confirm");
     el.jmhConfirmBody.textContent = message;
-    el.notice.textContent = el.brain.textContent + " · Trợ lý có thể thực hiện thao tác thật. Chỉ xác nhận khi đã kiểm tra lệnh và người nhận.";
+    el.notice.textContent = el.brain.textContent + " · " + window.t("missionHud.notice");
     el.confirm.returnValue = "";
     el.confirm.showModal();
   };
@@ -244,7 +244,7 @@ export async function createPanel() {
     if (!answer || answering.has(row.id) || !current()) return;
     const b = selected;
     const same = state.data.decisions.some(it => it.id === row.id && it.reason === row.reason && it.blockKind === "needs_input");
-    if (!same) return warn("Câu hỏi đã thay đổi. Anh mở lại việc để kiểm tra nhé.");
+    if (!same) return warn(window.t("missionHud.changed"));
     const body = new FormData();
     body.set("id", row.ref);
     body.set("brain", b);
@@ -254,9 +254,9 @@ export async function createPanel() {
       const result = await request("/kanban/task/answer", { method: "POST", body, signal: AbortSignal.timeout(20000) });
       if (result.ok !== true) throw new Error("Unconfirmed answer");
       if (current() && selected === b) warn(result.orchestration === "off" ?
-        "Đã ghi câu trả lời. Việc đang xếp hàng vì tự vận hành đang tắt." : "Đã trả lời và đưa việc vào hàng đợi.");
+        window.t("missionHud.answeredOff") : window.t("missionHud.answered"));
     } catch (_) {
-      if (current() && selected === b) warn("Chưa xác nhận được kết quả. Anh mở thẻ việc để kiểm tra nhé.");
+      if (current() && selected === b) warn(window.t("missionHud.unconfirmed"));
     } finally {
       answering.delete(row.id);
       if (current() && selected === b) refresh();
@@ -325,7 +325,7 @@ export async function createPanel() {
     el.brain.textContent = document.getElementById("graphSource").selectedOptions[0]?.text || selected;
     for (const key of [...boards.map(k => k + "Count"), "agents", "skills", "workflows", "plugins",
         "runTotal", "askTotal", "doneTotal", "inbox"]) el[key].textContent = "...";
-    el.sync.textContent = "Đang tải";
+    el.sync.textContent = window.t("missionHud.loading");
     el.clock.textContent = now();
     el.hud.showModal();
     voice.reset();
