@@ -9415,6 +9415,7 @@
   "missionHud.mic": "Dictate",
   "missionHud.effects": "Effects",
   "missionHud.standby": "Standby",
+  "missionHud.dismiss": "Dismiss notification",
   "missionHud.close": "Close HUD",
   "missionHud.running": "Running",
   "missionHud.details": "View details",

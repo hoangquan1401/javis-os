@@ -44,7 +44,10 @@ export const markup = `
         <button class="jmh-ctrl-btn" id="standby">${label("missionHud.standby")}</button>
         <button class="jmh-ctrl-btn" id="exit" aria-label="${label('missionHud.close')}">Esc</button>
       </div>
-      <div class="jmh-voice-status" role="status" id="warning" hidden></div>
+      <div class="jmh-voice-status" role="status" id="warning" hidden>
+        <span id="warningText"></span>
+        <button class="jmh-ctrl-btn" id="dismiss" aria-label="${label('missionHud.dismiss')}">×</button>
+      </div>
     </header>
     <main class="jmh-stage">
       <div class="jmh-col jmh-col-left">

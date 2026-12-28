@@ -263,6 +263,9 @@ def test_may_chu_chet_giua_luc_gui_thi_hoi_chu_roi_bo_qua(tmp_path):
     assert not gui
     assert any(c.get("viec", {}).get("status") == "hoi" for c in sent)
 
+    # Quick replies must never resolve a pending external action.
+    assert not asyncio.run(f.answer(tid, "Chưa gửi", expected_updated_at=task["updated_at"]))["ok"]
+    assert f.store.get_task(tid)["metadata"]["once_pending"]
     assert asyncio.run(f.answer(tid, "Đã gửi rồi"))["ok"]
     assert "once_pending" not in f.store.get_task(tid)["metadata"]
     task = _chay(f, tid, execute)

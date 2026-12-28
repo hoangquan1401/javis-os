@@ -1756,7 +1756,8 @@ class TaskStore:
             metadata=meta, artifacts=task.get("artifacts") or [],
         )
 
-    def answer(self, task_id: str, text: str, by: str = "owner") -> tuple[Optional[dict], str]:
+    def answer(self, task_id: str, text: str, by: str = "owner", *,
+               expected_updated_at: Optional[float] = None) -> tuple[Optional[dict], str]:
         """Chủ trả lời việc đang chờ ở `needs_input`: điền câu trả lời rồi đưa việc về `ready`.
 
         Trả (task, "") khi xong, (None, mã lỗi) khi không: "not_found", "empty", "not_waiting".
@@ -1778,6 +1779,13 @@ class TaskStore:
                     self._db.rollback()
                     return None, "not_waiting"
                 meta = _loads(row["metadata_json"], {})
+                # A quick reply belongs to the exact question displayed in the HUD. Check inside
+                # the write transaction, including when the next question repeats the same words.
+                if expected_updated_at is not None and (
+                    row["updated_at"] != expected_updated_at or meta.get("once_pending")
+                ):
+                    self._db.rollback()
+                    return None, "changed"
                 qa = [x for x in (meta.get("qa") or []) if isinstance(x, dict)]
                 if not qa or qa[-1].get("a"):
                     # Việc kẹt từ trước bản này: câu hỏi chỉ còn trong block_reason.

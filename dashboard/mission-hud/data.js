@@ -4,7 +4,7 @@ export async function request(path, init = {}) {
     redirect: "error", ...init });
   if (!result.ok) throw new Error("HTTP " + result.status);
   const body = await result.json();
-  if (!body || body.ok === false) throw new Error("Invalid response");
+  if (!body || body.ok === false) throw Object.assign(new Error("Invalid response"), { code: body?.code });
   return body;
 }
 
@@ -12,7 +12,7 @@ export async function snapshot(brain, signal, catalog) {
   const q = "?brain=" + encodeURIComponent(brain);
   const routes = {
     kanban: "/kanban" + q + "&history=40", mine: "/my-tasks" + q,
-    reminders: "/reminders" + q, background: "/background" + q,
+    reminders: "/reminders" + q, loops: "/loops" + q, background: "/background" + q,
     runs: "/workflows/runs" + q + "&limit=30"
   };
   if (!catalog) Object.assign(routes, {
@@ -41,7 +41,7 @@ export function combine(brain, data, counts, model) {
   const pending = data.reminders?.pending;
   const ai = model.model({
     brain, kanban: data.kanban, rems: data.reminders,
-    viec: { brains: [{ path: brain, reminders: pending || [] }] }
+    viec: { brains: [{ path: brain, reminders: pending || [], loops: data.loops?.loops || [] }] }
   });
   const me = model.mineModel(data.mine || {}, ai.today, new Date().toTimeString().slice(0, 5));
   const running = [], decisions = [], background = [], done = [];
@@ -74,6 +74,7 @@ export function combine(brain, data, counts, model) {
   const missing = [];
   if (!data.kanban?.operations) missing.push("Kanban");
   if (!Array.isArray(data.mine?.tasks)) missing.push("missionHud.myTasks");
+  if (!Array.isArray(data.loops?.loops)) missing.push("missionHud.repeat");
   if (!Array.isArray(pending)) missing.push("missionHud.schedule");
   if (!Array.isArray(data.background?.items)) missing.push("missionHud.background");
   if (!Array.isArray(data.runs?.runs)) missing.push("missionHud.workflows");

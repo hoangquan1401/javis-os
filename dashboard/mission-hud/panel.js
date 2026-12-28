@@ -62,11 +62,11 @@ export async function createPanel() {
   // In memory only. A late reply can only update the brain that initiated it.
   let chat;
   const answering = new Set();
-  function warn(text) {
-    el.warning.textContent = text;
+  function warn(text, persistent = false) {
+    el.warningText.textContent = text;
     el.warning.hidden = false;
     clearTimeout(warningTimer);
-    warningTimer = setTimeout(() => { el.warning.hidden = true; }, 6500);
+    if (!persistent) warningTimer = setTimeout(() => { el.warning.hidden = true; }, 6500);
   }
   function mood() {
     if (state.orbMood !== "boot") {
@@ -117,7 +117,7 @@ export async function createPanel() {
           textNode("jmh-item-note", describe(row, data)));
         if (key === "decisions" && row.reason) button.append(textNode("jmh-dec-q", row.reason.slice(0, 180)));
         button.onclick = () => navigate(row);
-        if (row.blockKind === "needs_input" && row.reason && !row.raw?.metadata?.once_pending) {
+        if (row.blockKind === "needs_input" && row.reason && Number.isFinite(row.raw?.updated_at) && !row.raw.metadata?.once_pending) {
           const group = document.createElement("div");
           const quick = document.createElement("button");
           quick.className = "jmh-choice-btn";
@@ -243,20 +243,23 @@ export async function createPanel() {
   async function answerTask(row, answer) {
     if (!answer || answering.has(row.id) || !current()) return;
     const b = selected;
-    const same = state.data.decisions.some(it => it.id === row.id && it.reason === row.reason && it.blockKind === "needs_input");
+    const same = state.data.decisions.some(it => it.id === row.id && it.reason === row.reason &&
+      it.raw?.updated_at === row.raw.updated_at && !it.raw.metadata?.once_pending && it.blockKind === "needs_input");
     if (!same) return warn(window.t("missionHud.changed"));
     const body = new FormData();
     body.set("id", row.ref);
     body.set("brain", b);
     body.set("answer", answer);
+    body.set("expected_updated_at", String(row.raw.updated_at));
     answering.add(row.id);
     try {
       const result = await request("/kanban/task/answer", { method: "POST", body, signal: AbortSignal.timeout(20000) });
       if (result.ok !== true) throw new Error("Unconfirmed answer");
       if (current() && selected === b) warn(result.orchestration === "off" ?
         window.t("missionHud.answeredOff") : window.t("missionHud.answered"));
-    } catch (_) {
-      if (current() && selected === b) warn(window.t("missionHud.unconfirmed"));
+    } catch (error) {
+      if (current() && selected === b) warn(window.t(error.code === "changed" ?
+        "missionHud.changed" : "missionHud.unconfirmed"), true);
     } finally {
       answering.delete(row.id);
       if (current() && selected === b) refresh();
@@ -316,7 +319,7 @@ export async function createPanel() {
   function open() {
     selected = brain();
     if (!selected || window.JavisAccount.member()) return;
-    if (chat?.brain !== selected) chat = { brain: selected, id: "hud-" + crypto.randomUUID() };
+    if (chat?.brain !== selected) chat = { brain: selected, id: "hud-" + window.newSid() };
     state.open = true;
     state.standby = false;
     state.orbMood = "online";
@@ -336,6 +339,11 @@ export async function createPanel() {
     }, 1000);
     resume();
   }
+  // Let the native dialog handle Escape before dashboard shortcuts can close a document.
+  window.addEventListener("keydown", event => {
+    if (state.open && event.key === "Escape") event.stopPropagation();
+  }, true);
+  el.dismiss.onclick = () => { el.warning.hidden = true; };
   el.hud.oncancel = e => {
     e.preventDefault();
     if (!el.settings.hidden) voice.settings(false);

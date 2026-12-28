@@ -134,6 +134,21 @@ def test_tra_loi_dua_viec_ve_hang_doi_khong_ton_luot_va_nap_vao_prompt(tmp_path)
     feature.store.close()
 
 
+def test_quick_answer_matches_only_the_displayed_question(tmp_path):
+    _, report = _sent()
+    feature, brain = _feature(tmp_path, report)
+    tid = _new_task(feature, brain)
+    first = _run_once(feature, tid, "[[NEEDS_INPUT]] Which recipient?")
+    assert asyncio.run(feature.answer(tid, "A"))["ok"]
+    second = _run_once(feature, tid, "[[NEEDS_INPUT]] Which recipient?")
+    stale = asyncio.run(feature.answer(tid, "B", brain=str(brain), expected_updated_at=first["updated_at"]))
+    assert not stale["ok"] and stale["code"] == "changed"
+    assert feature.store.get_task(tid)["status"] == "blocked"
+    assert asyncio.run(feature.answer(tid, "C", expected_updated_at=second["updated_at"]))["ok"]
+    assert feature.store.get_task(tid)["metadata"]["qa"][-1]["a"] == "C"
+    feature.store.close()
+
+
 def test_hoi_nhieu_lan_giu_lich_su_theo_thu_tu(tmp_path):
     calls, report = _sent()
     feature, brain = _feature(tmp_path, report)

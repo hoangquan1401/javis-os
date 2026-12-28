@@ -2797,7 +2797,8 @@ Return ONLY one line of JSON, no markdown:
         job.add_done_callback(self._verify_jobs.discard)
         return {"ok": True, "started": True}
 
-    async def answer(self, task_id: str, text: str, brain: str = "", by: str = "owner") -> dict:
+    async def answer(self, task_id: str, text: str, brain: str = "", by: str = "owner", *,
+                     expected_updated_at: Optional[float] = None) -> dict:
         """Chủ trả lời câu hỏi của một việc đang chờ: việc về hàng đợi và chạy tiếp với câu trả lời.
 
         Một cửa cho cả trang Việc (`POST /kanban/task/answer`) lẫn tool `javis_task` op=answer,
@@ -2806,12 +2807,16 @@ Return ONLY one line of JSON, no markdown:
         task = await asyncio.to_thread(self.store.get_task, task_id)
         if not task or (brain and task.get("brain_root") != self._ensure(brain)):
             return {"ok": False, "error": localefmt.chu("Không tìm thấy việc", "Job not found")}
-        if (task.get("metadata") or {}).get("once_pending") and str(text or "").strip() \
+        if expected_updated_at is None and (task.get("metadata") or {}).get("once_pending") and str(text or "").strip() \
                 and task.get("status") == "blocked":
             # Câu hỏi "đã gửi chưa" (0.238.0): chốt sổ trước khi việc chạy lại. Chỉ câu mở đầu bằng ý
             # "chưa / làm lại" mới cho làm lại; còn lại coi như đã làm, để không gửi trùng.
             once_ledger.resolve(f"kanban:{task_id}", done=not once_ledger.answer_means_redo(text))
-        done, err = await asyncio.to_thread(self.store.answer, task_id, text, by=by)
+        done, err = await asyncio.to_thread(self.store.answer, task_id, text, by=by,
+                                            expected_updated_at=expected_updated_at)
+        if err == "changed":
+            return {"ok": False, "code": err, "error": localefmt.chu(
+                "Câu hỏi đã thay đổi. Mở lại việc để kiểm tra.", "The question changed. Reopen the task to check it.")}
         if not done:
             return {"ok": False, "error": {
                 "empty": localefmt.chu("Câu trả lời đang trống", "The answer is empty"),
@@ -2828,10 +2833,11 @@ Return ONLY one line of JSON, no markdown:
 
         @router.post("/kanban/task/answer")
         async def kanban_answer(
-            id: str = Form(...), answer: str = Form(""), brain: str = Form("")
+            id: str = Form(...), answer: str = Form(""), brain: str = Form(""),
+            expected_updated_at: Optional[float] = Form(None)
         ):
             # `brain` rỗng: thẻ câu hỏi trong khung chat không biết brain, mã việc đã đủ định danh.
-            return await self.answer(id, answer, brain=brain)
+            return await self.answer(id, answer, brain=brain, expected_updated_at=expected_updated_at)
 
         @router.get("/kanban")
         async def kanban_get(brain: str = Query("brain"), rev: str = Query(""), history: int = Query(20)):

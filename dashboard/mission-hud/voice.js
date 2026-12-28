@@ -135,5 +135,5 @@ export function voiceControls(el, state, isCurrent, warn, mood) {
   };
   el.sound.onclick = () => toggleSound(!state.soundOn);
   el.mic.onclick = el.dictate.onclick = listen;
-  return { reset, sync, stop, settings, cancelMic, say, toggleSound, listening: () => !!recognition };
+  return { reset, stop, settings, cancelMic, say, toggleSound };
 }

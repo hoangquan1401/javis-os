@@ -757,7 +757,7 @@ input:disabled {
 
 .jmh-reply-text {
   margin: 0;
-  font-size: 13px;
+  font-size: 16px;
   color: var(--jmh-text);
 }
 
@@ -784,7 +784,7 @@ input:disabled {
   border: 0;
   background: transparent;
   color: var(--jmh-text);
-  font-size: 13px;
+  font-size: 16px;
   outline: none;
 }
 
